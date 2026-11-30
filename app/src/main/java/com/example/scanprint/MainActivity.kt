@@ -1,6 +1,8 @@
 package com.example.scanprint
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.pdf.PdfRenderer
 import android.net.Uri
 import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
@@ -36,6 +38,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import java.io.DataOutputStream
+import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
 import java.net.HttpURLConnection
@@ -229,7 +232,7 @@ class MainActivity : AppCompatActivity() {
                     if (mode == "raw") {
                         Socket().use { s ->
                             s.connect(InetSocketAddress(prefs.getString("ip", ""), 9100), 5000)
-                            s.getOutputStream().use { it.write(pdf) }
+                            s.getOutputStream().use { out -> pdfToPcl(uri, out) }
                         }
                         null
                     } else {
@@ -245,6 +248,51 @@ class MainActivity : AppCompatActivity() {
                 .setNegativeButton("Printer setup") { _, _ -> setup() }
                 .show()
         }
+    }
+
+    // Printer does not read PDF on port 9100 -> render pages and send as PCL raster (1-bit, 300 dpi)
+    private fun pdfToPcl(uri: Uri, out: java.io.OutputStream) {
+        val iso = Charsets.ISO_8859_1
+        val f = File(cacheDir, "job.pdf")
+        contentResolver.openInputStream(uri)!!.use { i -> f.outputStream().use { o -> i.copyTo(o) } }
+        val pfd = ParcelFileDescriptor.open(f, ParcelFileDescriptor.MODE_READ_ONLY)
+        val r = PdfRenderer(pfd)
+        val E = "\u001b"
+        val bw = 2304; val bh = 3300; val bpr = bw / 8
+        out.write((E + "E" + E + "&u300D" + E + "&l26A").toByteArray(iso))
+        for (n in 0 until r.pageCount) {
+            val p = r.openPage(n)
+            val pw = p.width.toFloat(); val ph = p.height.toFloat()
+            val sc = minOf(bw / pw, bh / ph)
+            val tw = (pw * sc).toInt().coerceAtLeast(1)
+            val th = (ph * sc).toInt().coerceAtLeast(1)
+            val bmp = Bitmap.createBitmap(tw, th, Bitmap.Config.ARGB_8888)
+            bmp.eraseColor(-1)
+            p.render(bmp, null, null, PdfRenderer.Page.RENDER_MODE_FOR_PRINT)
+            p.close()
+            val xo = (bw - tw) / 2
+            out.write((E + "*p90x90Y" + E + "*t300R" + E + "*r" + bw + "S" + E + "*r1A").toByteArray(iso))
+            val px = IntArray(tw); val row = ByteArray(bpr)
+            val hdr = (E + "*b" + bpr + "W").toByteArray(iso)
+            for (y in 0 until th) {
+                bmp.getPixels(px, 0, tw, 0, y, tw, 1)
+                java.util.Arrays.fill(row, 0.toByte())
+                for (x in 0 until tw) {
+                    val c = px[x]
+                    val lum = (((c shr 16) and 0xFF) * 30 + ((c shr 8) and 0xFF) * 59 + (c and 0xFF) * 11) / 100
+                    if (lum < 175) {
+                        val bx = x + xo
+                        row[bx shr 3] = (row[bx shr 3].toInt() or (0x80 shr (bx and 7))).toByte()
+                    }
+                }
+                out.write(hdr); out.write(row)
+            }
+            out.write((E + "*rC" + "\u000c").toByteArray(iso))
+            bmp.recycle()
+        }
+        r.close(); pfd.close()
+        out.write((E + "E").toByteArray(iso))
+        out.flush()
     }
 
     private fun printViaSystem(uri: Uri) {
