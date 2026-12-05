@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CNIC & A4 PDF</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: sans-serif; background: #f5f6fa; padding: 16px; min-height: 100vh; }
+    .tabs { display: flex; justify-content: center; gap: 8px; margin: 4px 0 14px; flex-wrap: wrap; }
+    .tab { border: 2px solid #4cd137; background: #fff; color: #2f8f1f; font-weight: bold; font-size: 16px;
+           padding: 8px 24px; border-radius: 20px; cursor: pointer; }
+    .tab.active { background: #4cd137; color: #fff; }
+    .top { display: flex; justify-content: center; margin: 8px 0 14px; }
+    .hint { text-align: center; font-size: 13px; color: #777; margin: -4px auto 14px; max-width: 420px; }
+    .btn { background: #4cd137; color: #fff; border: none; border-radius: 6px; font-weight: bold;
+           padding: 10px 16px; font-size: 15px; cursor: pointer; }
+    .btn.big { padding: 15px 30px; font-size: 18px; box-shadow: 0 4px 6px rgba(0,0,0,.1); }
+    .btn.blue { background: #0097e6; }
+    .btn.red { background: #e84118; }
+    .btn.gray { background: #718093; }
+    .btn.orange { background: #e1b12c; }
+    .btn:disabled { opacity: .6; }
+
+    .list { max-width: 520px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; }
+    .item { background: #fff; border-radius: 8px; padding: 12px; box-shadow: 0 2px 5px rgba(0,0,0,.08); }
+    .item .row { display: flex; gap: 10px; align-items: center; margin-bottom: 10px; }
+    .item img { width: 70px; height: 44px; object-fit: cover; border-radius: 4px; border: 1px solid #ddd; }
+    .item img.th { width: 44px; height: 62px; }
+    .item .name { font-weight: bold; font-size: 14px; }
+    .item .date { font-size: 12px; color: #777; }
+    .item .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+    .empty { text-align: center; color: #888; padding: 20px; }
+
+    .overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.6); z-index: 20;
+               align-items: center; justify-content: center; padding: 16px; }
+    .overlay.open { display: flex; }
+    .sheet { background: #fff; border-radius: 12px; padding: 18px; width: 100%; max-width: 420px; max-height: 92vh;
+             overflow: auto; display: flex; flex-direction: column; gap: 12px; text-align: center; }
+    .sheet h3 { font-size: 17px; }
+    .sheet p { font-size: 14px; color: #555; }
+    .sheet .btn { width: 100%; padding: 14px; font-size: 16px; }
+    .fld { width: 100%; padding: 12px; font-size: 16px; border: 1px solid #ccc; border-radius: 6px; background: #fff; }
+    .copies { display: flex; align-items: center; justify-content: center; gap: 18px; }
+    .copies .btn { width: 56px; padding: 10px; }
+
+    #viewer { display: none; position: fixed; inset: 0; background: #555; z-index: 10; overflow: auto; }
+    #viewer.open { display: block; }
+    .toolbar { position: sticky; top: 0; background: #222; padding: 10px; display: flex; gap: 8px; flex-wrap: wrap;
+               justify-content: center; z-index: 11; }
+    .pages { padding: 10px 0 30px; display: flex; flex-direction: column; align-items: center; gap: 12px; }
+    .page { width: 215.9mm; height: 279.4mm; background: #fff; position: relative; flex: none; box-shadow: 0 2px 8px rgba(0,0,0,.4); }
+    .page.a4 { width: 210mm; height: 297mm; }
+    .a4img { width: 100%; height: 100%; object-fit: contain; display: block; }
+    .card { position: absolute; width: 101mm; height: 63mm; border: .2mm solid #000; }
+    .card img { width: 100%; height: 100%; display: block; object-fit: contain; }
+
+    #printArea { display: none; }
+    #toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: #222; color: #fff;
+             padding: 10px 18px; border-radius: 20px; font-size: 14px; z-index: 80; display: none; max-width: 90%; text-align: center; }
+
+    @media print {
+        body > *:not(#printArea) { display: none !important; }
+        body { background: #fff; padding: 0; }
+        #printArea { display: block; }
+        #printArea .page { box-shadow: none; page-break-after: always; break-after: page; }
+        #printArea .page:last-child { page-break-after: auto; break-after: auto; }
+    }
+</style>
+<style id="pageStyle">@page { size: letter; margin: 0; }</style>
+</head>
+<body>
+
+<div class="tabs">
+    <button class="tab active" id="tabCnic" onclick="showTab('cnic')">CNIC</button>
+    <button class="tab" id="tabA4" onclick="showTab('a4')">A4</button>
+    <button class="tab" id="tabPrinter" onclick="openPrinter()" style="display:none">Printer</button>
+</div>
+
+<div id="paneCnic">
+    <div class="top"><button class="btn big" id="cnicBtn" onclick="scan('cnic')">Scan CNIC</button></div>
+    <div class="hint">Scan the FRONT, tap "+" to add the BACK, then Save.</div>
+    <div class="list" id="listCnic"></div>
+</div>
+
+<div id="paneA4" style="display:none">
+    <div class="top"><button class="btn big" id="a4Btn" onclick="scan('a4')">Scan A4 Pages</button></div>
+    <div class="hint">Add as many pages as you need, then Save. All pages go into one PDF.</div>
+    <div class="list" id="listA4"></div>
+</div>
+
+<input type="file" id="fileIn" accept="image/*" multiple style="display:none;">
+
+<!-- Printer settings -->
+<div class="overlay" id="printerOv">
+    <div class="sheet">
+        <h3>Printer Settings</h3>
+        <input class="fld" id="psIp" inputmode="decimal" placeholder="Printer IP (e.g. 192.168.1.50)">
+        <button class="btn blue" id="psConnect">Connect</button>
+        <p id="psStatus"></p>
+        <select class="fld" id="psSides">
+            <option value="one-sided">One side</option>
+            <option value="two-sided-long-edge">Two sides (long edge)</option>
+            <option value="two-sided-short-edge">Two sides (short edge)</option>
+        </select>
+        <select class="fld" id="psPaper">
+            <option value="auto">Paper: printer default</option>
+            <option value="iso_a4_210x297mm">Paper: A4</option>
+            <option value="na_letter_8.5x11in">Paper: Letter</option>
+        </select>
+        <div class="copies">
+            <span>Copies</span>
+            <button class="btn gray" id="psMinus">&minus;</button>
+            <b id="psCopies" style="font-size:22px;min-width:34px;">1</b>
+            <button class="btn gray" id="psPlus">+</button>
+        </div>
+        <button class="btn" id="psSaveBtn">Save</button>
+    </div>
+</div>
+
+<div id="viewer">
+    <div class="toolbar">
+        <button class="btn gray" onclick="closeViewer()">Close</button>
+        <button class="btn orange" onclick="rotateCurrent()">&#10227; Rotate</button>
+        <button class="btn" onclick="printRec()">Print</button>
+        <button class="btn blue" onclick="sharePdf()">Share / Save PDF</button>
+    </div>
+    <div class="pages" id="pages"></div>
+</div>
+
+<div id="printArea"></div>
+<div id="toast"></div>
+
+<script>
+/* ---------- Layout (mm) ---------- */
+const CARD_W = 101, CARD_H = 63, COL1_X = 5, COL2_X = 109.9, START_Y = 8, ROW_GAP = 65.5;
+const HAS_NATIVE = !!(window.Android && typeof window.Android.scanDocs === 'function');
+const HAS_PRINT = !!(window.Android && typeof window.Android.printIpp === 'function');
+
+/* ---------- Storage ---------- */
+let db = null;
+const memStore = {};
+function openDB() {
+    return new Promise((resolve) => {
+        try {
+            const req = indexedDB.open('cnic_app', 1);
+            req.onupgradeneeded = () => req.result.createObjectStore('docs', { keyPath: 'id' });
+            req.onsuccess = () => { db = req.result; resolve(); };
+            req.onerror = () => resolve();
+        } catch (e) { resolve(); }
+    });
+}
+function dbAll() {
+    return new Promise((resolve) => {
+        if (!db) return resolve(Object.values(memStore));
+        const r = db.transaction('docs').objectStore('docs').getAll();
+        r.onsuccess = () => resolve(r.result || []);
+        r.onerror = () => resolve(Object.values(memStore));
+    });
+}
+function dbPut(rec) {
+    return new Promise((resolve) => {
+        memStore[rec.id] = rec;
+        if (!db) return resolve();
+        const tx = db.transaction('docs', 'readwrite');
+        tx.objectStore('docs').put(rec);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => resolve();
+    });
+}
+function dbDelete(id) {
+    return new Promise((resolve) => {
+        delete memStore[id];
+        if (!db) return resolve();
+        const tx = db.transaction('docs', 'readwrite');
+        tx.objectStore('docs').delete(id);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => resolve();
+    });
+}
+
+/* ---------- Helpers ---------- */
+let toastTimer = null;
+function toast(msg) {
+    const t = document.getElementById('toast');
+    t.innerText = msg; t.style.display = 'block';
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { t.style.display = 'none'; }, 3200);
+}
+function openOv(id) { document.getElementById(id).classList.add('open'); }
+function closeOv(id) { document.getElementById(id).classList.remove('open'); }
+function setBusy(on, text) {
+    const b1 = document.getElementById('cnicBtn'), b2 = document.getElementById('a4Btn');
+    b1.innerText = on ? (text || 'Please wait...') : 'Scan CNIC';
+    b2.innerText = on ? (text || 'Please wait...') : 'Scan A4 Pages';
+    b1.disabled = b2.disabled = on;
+}
+function stamp(now) { return now.toISOString().slice(0, 10) + '_' + now.getHours() + now.getMinutes(); }
+function showTab(t) {
+    document.getElementById('paneCnic').style.display = t === 'cnic' ? 'block' : 'none';
+    document.getElementById('paneA4').style.display = t === 'a4' ? 'block' : 'none';
+    document.getElementById('tabCnic').classList.toggle('active', t === 'cnic');
+    document.getElementById('tabA4').classList.toggle('active', t === 'a4');
+}
+
+/* =====================================================
+   SCANNING (Google ML Kit Document Scanner)
+   ===================================================== */
+let scanMode = 'cnic';
+function scan(mode) {
+    scanMode = mode;
+    if (HAS_NATIVE) {
+        setBusy(true, 'Opening scanner...');
+        window.Android.scanDocs(mode, mode === 'a4' ? 30 : 2);
+    } else {
+        document.getElementById('fileIn').click();     // fallback outside the app
+    }
+}
+document.getElementById('fileIn').onchange = (e) => {
+    const urls = Array.from(e.target.files).map(f => URL.createObjectURL(f));
+    e.target.value = '';
+    if (urls.length) window.onScanResult(scanMode, urls);
+};
+window.onScanCancel = function (ok, msg) { setBusy(false); if (msg) toast(msg); };
+
+function urlToCanvas(url, maxDim, landscape) {
+    return new Promise((res, rej) => {
+        const im = new Image();
+        im.onerror = () => rej(new Error('Could not load the scan'));
+        im.onload = () => {
+            let w = im.naturalWidth, h = im.naturalHeight;
+            const s = Math.min(1, maxDim / Math.max(w, h));
+            w = Math.round(w * s); h = Math.round(h * s);
+            const c = document.createElement('canvas');
+            if (landscape && h > w) {
+                c.width = h; c.height = w;
+                const x = c.getContext('2d');
+                x.translate(c.width / 2, c.height / 2);
+                x.rotate(Math.PI / 2);
+                x.drawImage(im, -w / 2, -h / 2, w, h);
+            } else {
+                c.width = w; c.height = h;
+                c.getContext('2d').drawImage(im, 0, 0, w, h);
+            }
+            res(c);
+        };
+        im.src = url;
+    });
+}
+
+window.onScanResult = async function (mode, urls) {
+    setBusy(true, 'Saving...');
+    try {
+        const a4 = mode === 'a4';
+        const cs = [];
+        for (const u of urls) cs.push(await urlToCanvas(u, a4 ? 1800 : 1200, !a4));
+        const now = new Date();
+        let rec;
+        if (a4) {
+            rec = {
+                type: 'a4', id: now.getTime(), name: 'A4_' + stamp(now), date: now.toLocaleString(),
+                pages: cs.map(c => ({ src: c.toDataURL('image/jpeg', 0.9), w: c.width, h: c.height }))
+            };
+        } else {
+            if (cs.length < 2) { toast('Please scan both Front and Back (2 pages).'); setBusy(false); return; }
+            rec = {
+                type: 'cnic', id: now.getTime(), name: 'CNIC_' + stamp(now), date: now.toLocaleString(),
+                front: cs[0].toDataURL('image/jpeg', 0.9), fw: cs[0].width, fh: cs[0].height,
+                back: cs[1].toDataURL('image/jpeg', 0.9), bw: cs[1].width, bh: cs[1].height
+            };
+        }
+        await dbPut(rec);
+        await renderLists();
+        if (a4) { showTab('a4'); toast('Saved ' + rec.pages.length + ' page(s) as one A4 PDF'); }
+        else openViewer(rec);
+    } catch (err) {
+        toast('Problem while saving the scan.');
+        console.error(err);
+    }
+    setBusy(false);
+};
+
+/* ---------- PDF ---------- */
+function fitIn(w, h, bw, bh) { const s = Math.min(bw / w, bh / h); return [w * s, h * s]; }
+function buildPdf(rec) {
+    const { jsPDF } = window.jspdf;
+    if (rec.type === 'a4') {
+        const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+        rec.pages.forEach((p, i) => {
+            if (i) doc.addPage('a4', 'portrait');
+            const [w, h] = fitIn(p.w, p.h, 210, 297);
+            doc.addImage(p.src, 'JPEG', (210 - w) / 2, (297 - h) / 2, w, h);
+        });
+        return doc;
+    }
+    const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'letter' });
+    const [fw, fh] = fitIn(rec.fw || CARD_W, rec.fh || CARD_H, CARD_W, CARD_H);
+    const [bw, bh] = fitIn(rec.bw || CARD_W, rec.bh || CARD_H, CARD_W, CARD_H);
+    for (let pg = 0; pg < 2; pg++) {
+        if (pg === 1) doc.addPage('letter', 'portrait');
+        for (let i = 0; i < 4; i++) {
+            const y = START_Y + i * ROW_GAP;
+            doc.rect(COL1_X, y, CARD_W, CARD_H);
+            doc.addImage(rec.front, 'JPEG', COL1_X + (CARD_W - fw) / 2, y + (CARD_H - fh) / 2, fw, fh);
+            doc.rect(COL2_X, y, CARD_W, CARD_H);
+            doc.addImage(rec.back, 'JPEG', COL2_X + (CARD_W - bw) / 2, y + (CARD_H - bh) / 2, bw, bh);
+        }
+    }
+    return doc;
+}
+async function sharePdf(rec) {
+    rec = (rec && rec.id) ? rec : currentRec;
+    if (!rec) return;
+    const doc = buildPdf(rec);
+    const fname = rec.name + '.pdf';
+    if (window.Android && typeof window.Android.openPdf === 'function') {
+        window.Android.openPdf(doc.output('datauristring').split(',')[1], fname);
+        return;
+    }
+    const file = new File([doc.output('blob')], fname, { type: 'application/pdf' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        try { await navigator.share({ files: [file], title: rec.name }); return; }
+        catch (e) { if (e.name === 'AbortError') return; }
+    }
+    doc.save(fname);
+}
+
+/* ---------- Pages HTML (viewer + browser print) ---------- */
+function pagesOf(rec) {
+    if (rec.type === 'a4') return rec.pages.map(p => `<div class="page a4" data-w="794"><img class="a4img" src="${p.src}"></div>`);
+    let cards = '';
+    for (let i = 0; i < 4; i++) {
+        const y = START_Y + i * ROW_GAP;
+        cards += `<div class="card" style="left:${COL1_X}mm;top:${y}mm"><img src="${rec.front}"></div>`;
+        cards += `<div class="card" style="left:${COL2_X}mm;top:${y}mm"><img src="${rec.back}"></div>`;
+    }
+    const page = `<div class="page" data-w="816">${cards}</div>`;
+    return [page, page];
+}
+
+/* ---------- Viewer ---------- */
+let currentRec = null;
+function openViewer(rec, keepScroll) {
+    currentRec = rec;
+    const v = document.getElementById('viewer');
+    const st = keepScroll ? v.scrollTop : 0;
+    document.getElementById('pages').innerHTML = pagesOf(rec).join('');
+    v.classList.add('open');
+    v.scrollTop = st;
+    fitPages();
+}
+function closeViewer() {
+    document.getElementById('viewer').classList.remove('open');
+    document.getElementById('pages').innerHTML = '';
+    currentRec = null;
+}
+function fitPages() {
+    document.querySelectorAll('#pages .page').forEach(p => {
+        const base = parseFloat(p.dataset.w) || 816;
+        p.style.zoom = Math.min(1, (window.innerWidth - 16) / base);
+    });
+}
+window.addEventListener('resize', fitPages);
+
+/* ---------- Rotate (inside the viewer) ---------- */
+function rotateUrl(url) {
+    return new Promise((res, rej) => {
+        const im = new Image();
+        im.onerror = rej;
+        im.onload = () => {
+            const c = document.createElement('canvas');
+            c.width = im.height; c.height = im.width;
+            const x = c.getContext('2d');
+            x.translate(c.width / 2, c.height / 2);
+            x.rotate(Math.PI / 2);
+            x.drawImage(im, -im.width / 2, -im.height / 2);
+            res({ src: c.toDataURL('image/jpeg', 0.9), w: c.width, h: c.height });
+        };
+        im.src = url;
+    });
+}
+async function rotateCurrent() {
+    const rec = currentRec;
+    if (!rec) return;
+    try {
+        if (rec.type === 'a4') {
+            for (const p of rec.pages) { const r = await rotateUrl(p.src); p.src = r.src; p.w = r.w; p.h = r.h; }
+        } else {
+            const f = await rotateUrl(rec.front); rec.front = f.src; rec.fw = f.w; rec.fh = f.h;
+            const b = await rotateUrl(rec.back); rec.back = b.src; rec.bw = b.w; rec.bh = b.h;
+        }
+        await dbPut(rec);
+        await renderLists();
+        openViewer(rec, true);
+    } catch (e) { toast('Could not rotate.'); console.error(e); }
+}
+
+/* =====================================================
+   PRINTER (direct IPP printing) + SETTINGS
+   ===================================================== */
+const PS_KEY = 'cnic_printer_v1';
+let PS = { ip: '', ok: false, sides: 'one-sided', paper: 'auto', copies: 1 };
+try { const _s = JSON.parse(localStorage.getItem(PS_KEY) || 'null'); if (_s) PS = Object.assign(PS, _s); } catch (e) {}
+function psSave() { try { localStorage.setItem(PS_KEY, JSON.stringify(PS)); } catch (e) {} }
+function psShowStatus(msg) {
+    const el = document.getElementById('psStatus');
+    if (PS.ok) { el.innerText = 'Connected: ' + PS.ip; el.style.color = '#2f8f1f'; }
+    else { el.innerText = msg || (PS.ip ? 'Not connected' : 'No printer set'); el.style.color = '#e84118'; }
+}
+function openPrinter() {
+    document.getElementById('psIp').value = PS.ip;
+    document.getElementById('psSides').value = PS.sides;
+    document.getElementById('psPaper').value = PS.paper;
+    document.getElementById('psCopies').innerText = PS.copies;
+    psShowStatus();
+    openOv('printerOv');
+}
+(function wirePrinter() {
+    if (!HAS_PRINT) return;
+    document.getElementById('tabPrinter').style.display = 'inline-block';
+    const g = (id) => document.getElementById(id);
+    g('psConnect').onclick = () => {
+        const ip = g('psIp').value.trim();
+        if (!ip) { toast('Enter the printer IP first'); return; }
+        PS.ip = ip; PS.ok = false; psSave();
+        psShowStatus('Connecting...');
+        window.Android.testPrinter(ip);
+    };
+    g('psMinus').onclick = () => { PS.copies = Math.max(1, PS.copies - 1); g('psCopies').innerText = PS.copies; psSave(); };
+    g('psPlus').onclick = () => { PS.copies = Math.min(99, PS.copies + 1); g('psCopies').innerText = PS.copies; psSave(); };
+    g('psSides').onchange = () => { PS.sides = g('psSides').value; psSave(); };
+    g('psPaper').onchange = () => { PS.paper = g('psPaper').value; psSave(); };
+    g('psSaveBtn').onclick = () => { psSave(); closeOv('printerOv'); toast('Printer settings saved'); };
+})();
+window.onPrinterTest = function (ok, msg) { PS.ok = ok; psSave(); psShowStatus(msg); toast(msg); };
+window.onPrintResult = function (ok, msg) { toast(msg); };
+
+async function printRec(rec) {
+    rec = (rec && rec.id) ? rec : currentRec;
+    if (!rec) return;
+    if (HAS_PRINT) {
+        if (!PS.ip || !PS.ok) { toast('Connect a printer first'); openPrinter(); return; }
+        try {
+            toast('Sending to printer...');
+            const b64 = buildPdf(rec).output('datauristring').split(',')[1];
+            const media = PS.paper === 'auto' ? '' : PS.paper;
+            window.Android.printIpp(b64, rec.name + '.pdf', PS.ip, PS.copies, PS.sides, media);
+        } catch (e) { toast('Could not print: ' + e); }
+        return;
+    }
+    const area = document.getElementById('printArea');
+    area.innerHTML = pagesOf(rec).join('');
+    document.getElementById('pageStyle').textContent = '@page { size: ' + (rec.type === 'a4' ? 'A4' : 'letter') + '; margin: 0; }';
+    const imgs = Array.from(area.querySelectorAll('img'));
+    await Promise.all(imgs.map(i => i.complete ? 0 : new Promise(r => { i.onload = i.onerror = r; })));
+    setTimeout(() => window.print(), 60);
+}
+window.addEventListener('afterprint', () => { document.getElementById('printArea').innerHTML = ''; });
+
+/* ---------- Lists ---------- */
+function fillList(id, items, type) {
+    const list = document.getElementById(id);
+    list.innerHTML = '';
+    if (!items.length) { list.innerHTML = '<div class="empty">No PDFs saved yet</div>'; return; }
+    items.forEach(rec => {
+        const el = document.createElement('div');
+        el.className = 'item';
+        const thumbs = type === 'a4' ? `<img class="th" src="${rec.pages[0].src}">` : `<img src="${rec.front}"><img src="${rec.back}">`;
+        const extra = type === 'a4' ? ' · ' + rec.pages.length + ' page(s)' : '';
+        el.innerHTML = `
+            <div class="row">${thumbs}
+                <div><div class="name">${rec.name}</div><div class="date">${rec.date}${extra}</div></div>
+            </div>
+            <div class="actions">
+                <button class="btn">Open</button>
+                <button class="btn orange">Print</button>
+                <button class="btn blue">Share PDF</button>
+                <button class="btn red">Delete</button>
+            </div>`;
+        const [b1, b2, b3, b4] = el.querySelectorAll('button');
+        b1.onclick = () => openViewer(rec);
+        b2.onclick = () => printRec(rec);
+        b3.onclick = () => sharePdf(rec);
+        let armed = false;
+        b4.onclick = async () => {
+            if (!armed) {
+                armed = true; b4.innerText = 'Tap again to delete';
+                setTimeout(() => { armed = false; b4.innerText = 'Delete'; }, 3000);
+                return;
+            }
+            await dbDelete(rec.id); renderLists();
+        };
+        list.appendChild(el);
+    });
+}
+async function renderLists() {
+    const all = (await dbAll()).sort((a, b) => b.id - a.id);
+    fillList('listCnic', all.filter(r => r.type !== 'a4'), 'cnic');
+    fillList('listA4', all.filter(r => r.type === 'a4'), 'a4');
+}
+
+openDB().then(renderLists);
+</script>
+</body>
+</html>
