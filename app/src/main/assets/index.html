@@ -186,7 +186,7 @@ function toast(msg) {
     const t = document.getElementById('toast');
     t.innerText = msg; t.style.display = 'block';
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => { t.style.display = 'none'; }, 3200);
+    toastTimer = setTimeout(() => { t.style.display = 'none'; }, 3600);
 }
 function openOv(id) { document.getElementById(id).classList.add('open'); }
 function closeOv(id) { document.getElementById(id).classList.remove('open'); }
@@ -400,13 +400,21 @@ async function rotateCurrent() {
    PRINTER (direct IPP printing) + SETTINGS
    ===================================================== */
 const PS_KEY = 'cnic_printer_v1';
-let PS = { ip: '', ok: false, sides: 'one-sided', paper: 'auto', copies: 1 };
+let PS = { ip: '', ok: false, sides: 'one-sided', paper: 'auto', copies: 1, formats: [] };
 try { const _s = JSON.parse(localStorage.getItem(PS_KEY) || 'null'); if (_s) PS = Object.assign(PS, _s); } catch (e) {}
 function psSave() { try { localStorage.setItem(PS_KEY, JSON.stringify(PS)); } catch (e) {} }
+function shortFmt(f) { return f.replace('application/', '').replace('image/', ''); }
 function psShowStatus(msg) {
     const el = document.getElementById('psStatus');
-    if (PS.ok) { el.innerText = 'Connected: ' + PS.ip; el.style.color = '#2f8f1f'; }
-    else { el.innerText = msg || (PS.ip ? 'Not connected' : 'No printer set'); el.style.color = '#e84118'; }
+    el.style.whiteSpace = 'pre-line';
+    if (PS.ok) {
+        el.innerText = 'Connected: ' + PS.ip +
+            (PS.formats && PS.formats.length ? '\nFormats: ' + PS.formats.map(shortFmt).join(', ') : '');
+        el.style.color = '#2f8f1f';
+    } else {
+        el.innerText = msg || (PS.ip ? 'Not connected' : 'No printer set');
+        el.style.color = '#e84118';
+    }
 }
 function openPrinter() {
     document.getElementById('psIp').value = PS.ip;
@@ -423,7 +431,7 @@ function openPrinter() {
     g('psConnect').onclick = () => {
         const ip = g('psIp').value.trim();
         if (!ip) { toast('Enter the printer IP first'); return; }
-        PS.ip = ip; PS.ok = false; psSave();
+        PS.ip = ip; PS.ok = false; PS.formats = []; psSave();
         psShowStatus('Connecting...');
         window.Android.testPrinter(ip);
     };
@@ -433,19 +441,108 @@ function openPrinter() {
     g('psPaper').onchange = () => { PS.paper = g('psPaper').value; psSave(); };
     g('psSaveBtn').onclick = () => { psSave(); closeOv('printerOv'); toast('Printer settings saved'); };
 })();
+
+window.onPrinterFormats = function (csv) {
+    PS.formats = csv ? csv.split(',').filter(Boolean) : [];
+    psSave();
+};
 window.onPrinterTest = function (ok, msg) { PS.ok = ok; psSave(); psShowStatus(msg); toast(msg); };
-window.onPrintResult = function (ok, msg) { toast(msg); };
+
+/* ---- render pages as images (for printers that do not accept PDF) ---- */
+function loadImg(src) {
+    return new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; });
+}
+async function renderPages(rec) {
+    const K = 200 / 25.4;                          // pixels per mm at 200 DPI
+    const mk = (wmm, hmm) => {
+        const c = document.createElement('canvas');
+        c.width = Math.round(wmm * K); c.height = Math.round(hmm * K);
+        const x = c.getContext('2d');
+        x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
+        return c;
+    };
+    const out = [];
+    if (rec.type === 'a4') {
+        for (const p of rec.pages) {
+            const im = await loadImg(p.src);
+            const c = mk(210, 297);
+            const [w, h] = fitIn(p.w, p.h, 210, 297);
+            c.getContext('2d').drawImage(im, (210 - w) / 2 * K, (297 - h) / 2 * K, w * K, h * K);
+            out.push(c);
+        }
+        return out;
+    }
+    const fi = await loadImg(rec.front), bi = await loadImg(rec.back);
+    const [fw, fh] = fitIn(rec.fw || CARD_W, rec.fh || CARD_H, CARD_W, CARD_H);
+    const [bw, bh] = fitIn(rec.bw || CARD_W, rec.bh || CARD_H, CARD_W, CARD_H);
+    for (let pg = 0; pg < 2; pg++) {
+        const c = mk(215.9, 279.4);
+        const x = c.getContext('2d');
+        x.strokeStyle = '#000'; x.lineWidth = 2;
+        for (let i = 0; i < 4; i++) {
+            const y = START_Y + i * ROW_GAP;
+            x.strokeRect(COL1_X * K, y * K, CARD_W * K, CARD_H * K);
+            x.drawImage(fi, (COL1_X + (CARD_W - fw) / 2) * K, (y + (CARD_H - fh) / 2) * K, fw * K, fh * K);
+            x.strokeRect(COL2_X * K, y * K, CARD_W * K, CARD_H * K);
+            x.drawImage(bi, (COL2_X + (CARD_W - bw) / 2) * K, (y + (CARD_H - bh) / 2) * K, bw * K, bh * K);
+        }
+        out.push(c);
+    }
+    return out;
+}
+// JPEG with the real DPI written into its header, so printers do not guess the size
+function jpegWithDpi(c) {
+    let b64 = c.toDataURL('image/jpeg', 0.92).split(',')[1];
+    try {
+        const bin = atob(b64);
+        if (bin.charCodeAt(0) === 0xFF && bin.charCodeAt(1) === 0xD8 &&
+            bin.charCodeAt(2) === 0xFF && bin.charCodeAt(3) === 0xE0 && bin.substr(6, 4) === 'JFIF') {
+            const patch = String.fromCharCode(1, 0, 200, 0, 200);   // units = dpi, 200 x 200
+            b64 = btoa(bin.substr(0, 13) + patch + bin.substr(18));
+        }
+    } catch (e) { /* keep the original */ }
+    return b64;
+}
+
+let lastPrintRec = null, imgTried = false;
+function pdfLikely() {
+    const f = PS.formats || [];
+    return f.length === 0 || f.some(x => x.indexOf('pdf') >= 0);
+}
+async function printAsPdf(rec) {
+    toast('Sending to printer...');
+    const b64 = buildPdf(rec).output('datauristring').split(',')[1];
+    const media = PS.paper === 'auto' ? '' : PS.paper;
+    window.Android.printIpp(b64, rec.name + '.pdf', PS.ip, PS.copies, PS.sides, media);
+}
+async function printAsImages(rec) {
+    imgTried = true;
+    try {
+        toast('Preparing pages as images...');
+        const cs = await renderPages(rec);
+        const arr = cs.map(jpegWithDpi);
+        const media = PS.paper === 'auto' ? '' : PS.paper;
+        if (PS.sides !== 'one-sided') toast('Two-sided is not available when printing as images');
+        window.Android.printImages(JSON.stringify(arr), rec.name, PS.ip, PS.copies, PS.sides, media);
+    } catch (e) { toast('Could not prepare images: ' + e); console.error(e); }
+}
+window.onPrintResult = function (ok, msg) {
+    if (!ok && msg.indexOf('does not accept') >= 0 && msg.indexOf('application/pdf') >= 0 && lastPrintRec && !imgTried) {
+        toast('Printer does not take PDF. Sending pages as images...');
+        printAsImages(lastPrintRec);
+        return;
+    }
+    toast(msg);
+};
 
 async function printRec(rec) {
     rec = (rec && rec.id) ? rec : currentRec;
     if (!rec) return;
     if (HAS_PRINT) {
         if (!PS.ip || !PS.ok) { toast('Connect a printer first'); openPrinter(); return; }
+        lastPrintRec = rec; imgTried = false;
         try {
-            toast('Sending to printer...');
-            const b64 = buildPdf(rec).output('datauristring').split(',')[1];
-            const media = PS.paper === 'auto' ? '' : PS.paper;
-            window.Android.printIpp(b64, rec.name + '.pdf', PS.ip, PS.copies, PS.sides, media);
+            if (pdfLikely()) await printAsPdf(rec); else await printAsImages(rec);
         } catch (e) { toast('Could not print: ' + e); }
         return;
     }
