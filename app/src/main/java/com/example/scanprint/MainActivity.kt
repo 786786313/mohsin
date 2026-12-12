@@ -26,6 +26,8 @@ import android.provider.MediaStore
 import android.text.InputType
 import android.util.Base64
 import android.webkit.JavascriptInterface
+import android.webkit.JsResult
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
@@ -62,6 +64,19 @@ class MainActivity : AppCompatActivity() {
     private var probeErr = ""
     private val recDir by lazy { File(filesDir, "recs").also { it.mkdirs() } }
 
+    private var pickKind = "scan"
+    private val imgPicker = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
+        val d = r.data
+        if (r.resultCode == android.app.Activity.RESULT_OK && d != null) {
+            val uris = ArrayList<Uri>()
+            val cd = d.clipData
+            if (cd != null) { for (i in 0 until cd.itemCount) uris.add(cd.getItemAt(i).uri) }
+            else { d.data?.let { uris.add(it) } }
+            if (uris.isEmpty()) toast("No photo selected")
+            else { toast("Loading " + uris.size + " photo(s)…"); sendImages(pickKind, uris) }
+        }
+    }
+
     private val picker = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
         fileCb?.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(r.resultCode, r.data))
         fileCb = null
@@ -76,6 +91,19 @@ class MainActivity : AppCompatActivity() {
         web.settings.domStorageEnabled = true
         web.addJavascriptInterface(Bridge(), "Android")
         web.webChromeClient = object : WebChromeClient() {
+            override fun onJsAlert(view: WebView, url: String, message: String, result: JsResult): Boolean {
+                AlertDialog.Builder(this@MainActivity).setMessage(message)
+                    .setPositiveButton("OK") { _, _ -> result.confirm() }
+                    .setOnCancelListener { result.cancel() }.show()
+                return true
+            }
+            override fun onJsConfirm(view: WebView, url: String, message: String, result: JsResult): Boolean {
+                AlertDialog.Builder(this@MainActivity).setMessage(message)
+                    .setPositiveButton("OK") { _, _ -> result.confirm() }
+                    .setNegativeButton("Cancel") { _, _ -> result.cancel() }
+                    .setOnCancelListener { result.cancel() }.show()
+                return true
+            }
             override fun onShowFileChooser(
                 w: WebView, cb: ValueCallback<Array<Uri>>, p: FileChooserParams
             ): Boolean {
@@ -92,6 +120,12 @@ class MainActivity : AppCompatActivity() {
                     return try { WebResourceResponse("text/html", "utf-8", assets.open(path)) } catch (e: Exception) { null }
                 }
                 return null
+            }
+            @android.annotation.TargetApi(26)
+            override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+                toast("The page ran out of memory and restarted")
+                runOnUiThread { recreate() }
+                return true
             }
         }
         web.loadUrl("https://scanprint.local/index.html")
@@ -124,6 +158,17 @@ class MainActivity : AppCompatActivity() {
     // JS -> Android
     inner class Bridge {
         @JavascriptInterface fun printerInfo(): String = infoText()
+        @JavascriptInterface fun msg(s: String) { toast(s) }
+        @JavascriptInterface fun pickImages(kind: String) {
+            runOnUiThread {
+                pickKind = kind
+                imgPicker.launch(Intent(Intent.ACTION_GET_CONTENT).apply {
+                    type = "image/*"
+                    putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+                    addCategory(Intent.CATEGORY_OPENABLE)
+                })
+            }
+        }
         @JavascriptInterface fun getSettings(): String = prefs.getString("settings", "") ?: ""
         @JavascriptInterface fun setSettings(j: String) { prefs.edit().putString("settings", j).apply() }
         @JavascriptInterface fun recSave(id: String, json: String) { File(recDir, id.filter { it.isDigit() } + ".json").writeText(json) }
@@ -164,6 +209,49 @@ class MainActivity : AppCompatActivity() {
             val bytes = Base64.decode(b64, Base64.DEFAULT)
             runOnUiThread { sharePdfBytes(bytes, name) }
         }
+    }
+
+    // Decodes the chosen photos here (fixes rotation, limits size) and hands them to the page
+    private fun sendImages(kind: String, uris: List<Uri>) {
+        lifecycleScope.launch(Dispatchers.IO) {
+            try {
+                for ((i, u) in uris.withIndex()) {
+                    val url = loadScaled(u, 2400)
+                    withContext(Dispatchers.Main) {
+                        web.evaluateJavascript("window.onNativeImage(" + JSONObject.quote(kind) + "," + i + "," + uris.size + "," + JSONObject.quote(url) + ")", null)
+                    }
+                }
+            } catch (e: Throwable) { toast("Photo error: " + (e.message ?: e.toString())) }
+        }
+    }
+
+    private fun loadScaled(u: Uri, maxDim: Int): String {
+        val o = android.graphics.BitmapFactory.Options()
+        o.inJustDecodeBounds = true
+        contentResolver.openInputStream(u)!!.use { android.graphics.BitmapFactory.decodeStream(it, null, o) }
+        var s = 1
+        while (maxOf(o.outWidth, o.outHeight) / s > maxDim * 2) s *= 2
+        val o2 = android.graphics.BitmapFactory.Options()
+        o2.inSampleSize = s
+        var bmp = contentResolver.openInputStream(u)!!.use { android.graphics.BitmapFactory.decodeStream(it, null, o2) }!!
+        val rot = try {
+            contentResolver.openInputStream(u)!!.use {
+                android.media.ExifInterface(it).getAttributeInt(android.media.ExifInterface.TAG_ORIENTATION, 1)
+            }
+        } catch (e: Exception) { 1 }
+        val deg = if (rot == 6) 90f else if (rot == 3) 180f else if (rot == 8) 270f else 0f
+        val k = minOf(1f, maxDim.toFloat() / maxOf(bmp.width, bmp.height))
+        if (deg != 0f || k < 1f) {
+            val m = Matrix()
+            m.postRotate(deg)
+            m.postScale(k, k)
+            val nb = Bitmap.createBitmap(bmp, 0, 0, bmp.width, bmp.height, m, true)
+            if (nb !== bmp) { bmp.recycle(); bmp = nb }
+        }
+        val bo = ByteArrayOutputStream()
+        bmp.compress(Bitmap.CompressFormat.JPEG, 90, bo)
+        bmp.recycle()
+        return "data:image/jpeg;base64," + Base64.encodeToString(bo.toByteArray(), Base64.NO_WRAP)
     }
 
     private fun sharePdfBytes(bytes: ByteArray, name: String) {
