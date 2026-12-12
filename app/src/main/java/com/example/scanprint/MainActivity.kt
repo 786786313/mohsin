@@ -137,10 +137,28 @@ class MainActivity : AppCompatActivity() {
             return sb.append("]").toString()
         }
         @JavascriptInterface fun printerSetup() { runOnUiThread { setup() } }
-        @JavascriptInterface fun printPdf(b64: String, quality: String, color: String) {
+        @JavascriptInterface fun printPdf(b64: String, quality: String, color: String, duplex: String) {
             val f = File(cacheDir, "job.pdf")
             f.writeBytes(Base64.decode(b64, Base64.DEFAULT))
-            printFile(f, quality)
+            printFile(f, quality, if (duplex == "long") 1 else if (duplex == "short") 2 else 0)
+        }
+        @JavascriptInterface fun printTest() {
+            val doc = android.graphics.pdf.PdfDocument()
+            val pg = doc.startPage(android.graphics.pdf.PdfDocument.PageInfo.Builder(595, 842, 1).create())
+            val paint = android.graphics.Paint()
+            paint.color = android.graphics.Color.BLACK
+            paint.textSize = 28f
+            pg.canvas.drawText("Scan Studio - test page", 60f, 120f, paint)
+            paint.textSize = 16f
+            pg.canvas.drawText("If you can read this, printing works.", 60f, 160f, paint)
+            paint.style = android.graphics.Paint.Style.STROKE
+            paint.strokeWidth = 2f
+            pg.canvas.drawRect(40f, 40f, 555f, 802f, paint)
+            doc.finishPage(pg)
+            val f = File(cacheDir, "test.pdf")
+            f.outputStream().use { doc.writeTo(it) }
+            doc.close()
+            printFile(f, "high", 0)
         }
         @JavascriptInterface fun sharePdf(b64: String, name: String) {
             val bytes = Base64.decode(b64, Base64.DEFAULT)
@@ -285,7 +303,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     // ---------------- Print ----------------
-    private fun printFile(f: File, quality: String) {
+    private fun printFile(f: File, quality: String, duplex: Int) {
         val mode = prefs.getString("mode", "")
         if (mode == "system") { runOnUiThread { printViaSystem(Uri.fromFile(f)) }; return }
         if (mode == null || mode == "") { runOnUiThread { setup() }; return }
@@ -294,11 +312,11 @@ class MainActivity : AppCompatActivity() {
                 if (mode == "raw") {
                     Socket().use { s ->
                         s.connect(InetSocketAddress(prefs.getString("ip", ""), 9100), 5000)
-                        s.getOutputStream().use { os -> pdfToPcl(f, os, if (quality == "std") 150 else 300) }
+                        s.getOutputStream().use { os -> pdfToPcl(f, os, if (quality == "std") 150 else 300, duplex) }
                     }
                     null
                 } else {
-                    val code = ipp(prefs.getString("url", "")!!, prefs.getString("puri", "")!!, 0x0002, f.readBytes(), 60000)
+                    val code = ipp(prefs.getString("url", "")!!, prefs.getString("puri", "")!!, 0x0002, f.readBytes(), 60000, if (duplex == 1) "two-sided-long-edge" else if (duplex == 2) "two-sided-short-edge" else "one-sided")
                     if (code in 0..0xFF) null else "IPP status 0x" + code.toString(16)
                 }
             } catch (e: Exception) { e.message ?: e.toString() }
@@ -314,13 +332,13 @@ class MainActivity : AppCompatActivity() {
     }
 
     // Renders each PDF page at true size and sends it as PCL raster (halftoned, 1-bit)
-    private fun pdfToPcl(f: File, out: OutputStream, dpi: Int) {
+    private fun pdfToPcl(f: File, out: OutputStream, dpi: Int, duplex: Int) {
         val iso = Charsets.ISO_8859_1
         val pfd = ParcelFileDescriptor.open(f, ParcelFileDescriptor.MODE_READ_ONLY)
         val r = PdfRenderer(pfd)
         val E = "\u001b"
         val m = dpi / 6                       // ~4.2 mm unprintable margin
-        out.write((E + "E" + E + "&u300D").toByteArray(iso))
+        out.write((E + "E" + E + "&u300D" + E + "&l" + duplex + "S").toByteArray(iso))
         for (n in 0 until r.pageCount) {
             val p = r.openPage(n)
             val wPx = (p.width / 72f * dpi).toInt()
@@ -405,7 +423,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     // ---------------- IPP (0x0002 Print-Job, 0x000B Get-Printer-Attributes) ----------------
-    private fun ipp(url: String, puri: String, op: Int, doc: ByteArray?, timeout: Int): Int {
+    private fun ipp(url: String, puri: String, op: Int, doc: ByteArray?, timeout: Int, sides: String = "one-sided"): Int {
         val b = ByteArrayOutputStream(); val o = DataOutputStream(b)
         fun attr(tag: Int, name: String, value: String) {
             o.writeByte(tag); o.writeShort(name.length); o.writeBytes(name)
@@ -418,6 +436,8 @@ class MainActivity : AppCompatActivity() {
         if (op == 0x0002) {
             attr(0x42, "requesting-user-name", "scanprint")
             attr(0x49, "document-format", "application/pdf")
+            o.writeByte(0x02)
+            attr(0x44, "sides", sides)
         } else {
             attr(0x44, "requested-attributes", "printer-name")
         }
