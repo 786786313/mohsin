@@ -1,22 +1,22 @@
 <!DOCTYPE html>
-<html lang="ur" dir="rtl">
+<html lang="en" dir="ltr">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>اسکین اسٹوڈیو</title>
+<title>Scan Studio</title>
 <style>
 :root{--bg:#eef2f5;--card:#fff;--fg:#10243a;--mut:#64748b;--ac:#1463d6;--gr:#0b8f6f;--line:#dbe3ea;--red:#d63c42;color-scheme:light}
 @media (prefers-color-scheme:dark){:root{--bg:#0d141c;--card:#17212d;--fg:#e8eef5;--mut:#8fa0b3;--ac:#5b9bff;--gr:#2dc9a2;--line:#243242;--red:#ff6b70;color-scheme:dark}}
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
 html,body{height:100%}
-body{background:var(--bg);color:var(--fg);font-family:"Noto Naskh Arabic","Segoe UI",system-ui,sans-serif;padding-top:env(safe-area-inset-top,0px)}
+body{background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding-top:env(safe-area-inset-top,0px)}
 button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 svg{width:22px;height:22px;flex:none}
 #app{max-width:560px;margin:0 auto;padding:20px 16px calc(96px + env(safe-area-inset-bottom,0px))}
 .pg{display:none}.pg.on{display:block}
 h1{font-size:26px;font-weight:700}
 .sub{color:var(--mut);font-size:14px;margin:4px 0 22px}
-.act{display:flex;align-items:center;gap:16px;width:100%;border-radius:18px;padding:22px 18px;color:#fff;text-align:right;margin-bottom:14px}
+.act{display:flex;align-items:center;gap:16px;width:100%;border-radius:18px;padding:22px 18px;color:#fff;text-align:left;margin-bottom:14px}
 .act.s{background:var(--ac)}.act.i{background:var(--gr)}
 .act .ic{width:56px;height:56px;border-radius:14px;background:rgba(255,255,255,.2);display:grid;place-items:center}
 .act .ic svg{width:30px;height:30px}
@@ -26,7 +26,7 @@ h1{font-size:26px;font-weight:700}
 .row{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
 .row .top{display:flex;gap:12px;align-items:center}
 .row img{width:56px;height:72px;object-fit:cover;border-radius:6px;border:1px solid var(--line);background:#fff}
-.row .nm{font-weight:700;font-size:15px;direction:ltr;text-align:right}.row .dt{font-size:12px;color:var(--mut);direction:ltr;text-align:right}
+.row .nm{font-weight:700;font-size:15px}.row .dt{font-size:12px;color:var(--mut)}
 .tag{display:inline-block;font-size:11px;padding:2px 8px;border-radius:99px;color:#fff;margin-top:4px}
 .tag.scan{background:var(--ac)}.tag.id{background:var(--gr)}
 .btns{display:flex;gap:8px;margin-top:12px}
@@ -75,32 +75,32 @@ nav button.on{color:var(--ac);font-weight:700}
 <body>
 <div id="app">
  <section class="pg on" id="p-home">
-  <h1>اسکین اسٹوڈیو</h1>
-  <p class="sub">تصویر چنیں، باقی کام ایپ خود کرے گی۔</p>
-  <button class="act s" id="b-scan"><span class="ic" data-i="scan"></span><span><b>سکین اینڈ پی ڈی ایف</b><small>خود کراپ، سیدھا اور صاف اسکین، پھر PDF محفوظ</small></span></button>
-  <button class="act i" id="b-id"><span class="ic" data-i="id"></span><span><b>آئی ڈی کارڈ اینڈ پرنٹ</b><small>فرنٹ اور بیک، A4 پر 8 کارڈ، پہلے پرنٹ پھر PDF محفوظ</small></span></button>
+  <h1>Scan Studio</h1>
+  <p class="sub">Pick your photos. The app does the rest.</p>
+  <button class="act s" id="b-scan"><span class="ic" data-i="scan"></span><span><b>Scan &amp; PDF</b><small>Auto-crop, straighten and clean up, then save as PDF</small></span></button>
+  <button class="act i" id="b-id"><span class="ic" data-i="id"></span><span><b>ID Card &amp; Print</b><small>Front and back, 8 cards per A4 page. Prints first, then saves a PDF</small></span></button>
   <div class="chips" id="chips"></div>
  </section>
  <section class="pg" id="p-saved">
-  <h1>محفوظ شدہ PDF</h1><p class="sub">یہاں سے کھولیں، پرنٹ کریں یا شیئر کریں۔</p>
-  <div class="seg" id="ltab" style="margin-bottom:16px"><button data-l="id" class="on">سی این آئی سی</button><button data-l="scan">اے فور PDF</button></div>
+  <h1>Saved PDFs</h1><p class="sub">Open, print or share from here.</p>
+  <div class="seg" id="ltab" style="margin-bottom:16px"><button data-l="id" class="on">CNIC</button><button data-l="scan">A4 PDF</button></div>
   <div id="list"></div>
  </section>
  <section class="pg" id="p-set">
-  <h1>پرنٹ سیٹنگ</h1><p class="sub">تبدیلی خود محفوظ ہو جاتی ہے۔</p>
-  <div class="set"><label>کاغذ کا سائز (اسکین)</label><div class="seg" data-k="paper" data-o="A4:A4|Legal:لیگل"></div></div>
-  <div class="set"><label>پرنٹ کوالٹی</label><div class="seg" data-k="quality" data-o="high:ہائی|std:اسٹینڈرڈ"></div></div>
-  <div class="set"><label>رنگ</label><div class="seg" data-k="color" data-o="bw:بلیک|col:کلر"></div></div>
-  <div class="set"><label>پرنٹ رینج</label><input id="rng" inputmode="text" placeholder="خالی = تمام صفحات   مثال: 1-3, 5"><p class="hint">صرف پرنٹ پر لگتی ہے۔ شیئر والی PDF مکمل رہتی ہے۔</p></div>
-  <div class="set"><label>آئی ڈی کارڈ منتخب کرتے ہی پرنٹ</label><div class="seg" data-k="auto" data-o="on:آن|off:آف"></div></div>
-  <div class="set"><label>کاپیوں کی تعداد</label><div class="step"><button id="cm">−</button><output id="cn">1</output><button id="cp">+</button></div></div>
- <div class="set" id="prn" style="display:none"><label>پرنٹر</label><p id="pinfo" style="color:var(--mut);margin-bottom:12px;direction:ltr;text-align:right"></p><button class="btn" id="psetup">پرنٹر کنیکٹ / تبدیل کریں</button></div>
+  <h1>Print Settings</h1><p class="sub">Changes are saved automatically.</p>
+  <div class="set"><label>Paper size (scans)</label><div class="seg" data-k="paper" data-o="A4:A4|Legal:Legal"></div></div>
+  <div class="set"><label>Print quality</label><div class="seg" data-k="quality" data-o="high:High|std:Standard"></div></div>
+  <div class="set"><label>Color</label><div class="seg" data-k="color" data-o="bw:B&amp;W|col:Color"></div></div>
+  <div class="set"><label>Print range</label><input id="rng" inputmode="text" placeholder="Empty = all pages.  Example: 1-3, 5"><p class="hint">Applies to printing only. Shared PDFs stay complete.</p></div>
+  <div class="set"><label>Print ID cards right after selecting</label><div class="seg" data-k="auto" data-o="on:On|off:Off"></div></div>
+  <div class="set"><label>Copies</label><div class="step"><button id="cm">−</button><output id="cn">1</output><button id="cp">+</button></div></div>
+ <div class="set" id="prn" style="display:none"><label>Printer</label><p id="pinfo" style="color:var(--mut);margin-bottom:12px;"></p><button class="btn" id="psetup">Connect / change printer</button></div>
  </section>
 </div>
 <nav>
- <button data-t="home" class="on"><span data-i="home"></span>ہوم</button>
- <button data-t="saved"><span data-i="folder"></span>محفوظ شدہ</button>
- <button data-t="set"><span data-i="sliders"></span>پرنٹ سیٹنگ</button>
+ <button data-t="home" class="on"><span data-i="home"></span>Home</button>
+ <button data-t="saved"><span data-i="folder"></span>Saved</button>
+ <button data-t="set"><span data-i="sliders"></span>Settings</button>
 </nav>
 <input type="file" id="in-scan" accept="image/*" multiple hidden>
 <input type="file" id="in-id" accept="image/*" multiple hidden>
@@ -110,13 +110,14 @@ nav button.on{color:var(--ac);font-weight:700}
   <button class="btn o" id="v-back"><span data-i="back"></span></button>
   <div class="info" id="v-info"></div>
   <button class="btn o" id="v-share"><span data-i="share"></span></button>
-  <button class="btn" id="v-print"><span data-i="print"></span>پرنٹ</button>
+  <button class="btn" id="v-print"><span data-i="print"></span>Print</button>
  </div>
  <div class="pages" id="pages"></div>
 </div>
 <script>
 const $=id=>document.getElementById(id);
-const IC={home:'M3 11l9-8 9 8v10a1 1 0 0 1-1 1h-5v-7h-6v7H4a1 1 0 0 1-1-1z',folder:'M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z',sliders:'M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1M13 4v4M7 10v4M15 16v4',scan:'M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M7 12h10',id:'M3 6h18v12H3zM13 10h5M13 14h4M6 15c.5-2.5 3.500-2.500 4 0M8 11.500a1.200 1.200 0 1 0 .01 0',share:'M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7M16 6l-4-4-4 4M12 2v13',print:'M6 9V3h12v6M6 18H4a1 1 0 0 1-1-1v-6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v6a1 1 0 0 1-1 1h-2M7 14h10v7H7z',trash:'M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3',back:'M5 12h14M13 6l6 6-6 6'};
+const AB=window.Android||{};
+const IC={home:'M3 11l9-8 9 8v10a1 1 0 0 1-1 1h-5v-7h-6v7H4a1 1 0 0 1-1-1z',folder:'M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z',sliders:'M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1M13 4v4M7 10v4M15 16v4',scan:'M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M7 12h10',id:'M3 6h18v12H3zM13 10h5M13 14h4M6 15c.5-2.5 3.500-2.500 4 0M8 11.500a1.200 1.200 0 1 0 .01 0',share:'M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7M16 6l-4-4-4 4M12 2v13',print:'M6 9V3h12v6M6 18H4a1 1 0 0 1-1-1v-6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v6a1 1 0 0 1-1 1h-2M7 14h10v7H7z',trash:'M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3',back:'M19 12H5M11 6l-6 6 6 6'};
 const svg=n=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${IC[n]}"/></svg>`;
 const icons=()=>document.querySelectorAll('[data-i]').forEach(e=>e.innerHTML=svg(e.dataset.i));
 
@@ -124,23 +125,24 @@ const icons=()=>document.querySelectorAll('[data-i]').forEach(e=>e.innerHTML=svg
 const CW=98.5,CH=62,X1=5.5,X2=106,Y0=21.5,GAP=64; /* A4: 2 columns x 4 rows, 2mm gaps */
 const PAPER={A4:[210,297,1240,1754],Legal:[215.9,355.6,1275,2100]};
 let S={paper:'A4',quality:'high',color:'bw',copies:1,range:'',auto:'on'};
-try{Object.assign(S,JSON.parse(localStorage.getItem('ss')||'{}'))}catch(e){}
-const save=()=>{try{localStorage.setItem('ss',JSON.stringify(S))}catch(e){}chips()};
-const QN={high:'ہائی',std:'اسٹینڈرڈ'},CN={bw:'بلیک',col:'کلر'};
-function chips(){$('chips').innerHTML=[S.paper,QN[S.quality],CN[S.color],'×'+S.copies].concat(S.range?['ص '+S.range]:[]).map(t=>`<span class="chip">${t}</span>`).join('')}
+try{Object.assign(S,JSON.parse((AB.getSettings?AB.getSettings():localStorage.getItem('ss'))||'{}'))}catch(e){}
+const save=()=>{try{AB.setSettings?AB.setSettings(JSON.stringify(S)):localStorage.setItem('ss',JSON.stringify(S))}catch(e){}chips()};
+const QN={high:'High',std:'Standard'},CN={bw:'B&W',col:'Color'};
+function chips(){$('chips').innerHTML=[S.paper,QN[S.quality],CN[S.color],'×'+S.copies].concat(S.range?['Pages '+S.range]:[]).map(t=>`<span class="chip">${t}</span>`).join('')}
 
 /* ---- storage ---- */
 let db=null;const mem={};
 const openDB=()=>new Promise(r=>{try{const q=indexedDB.open('ss_app',1);q.onupgradeneeded=()=>q.result.createObjectStore('d',{keyPath:'id'});q.onsuccess=()=>{db=q.result;r()};q.onerror=()=>r()}catch(e){r()}});
-const dbAll=()=>new Promise(r=>{if(!db)return r(Object.values(mem));const q=db.transaction('d').objectStore('d').getAll();q.onsuccess=()=>r(q.result||[]);q.onerror=()=>r(Object.values(mem))});
-const dbPut=o=>new Promise(r=>{mem[o.id]=o;if(!db)return r();const t=db.transaction('d','readwrite');t.objectStore('d').put(o);t.oncomplete=t.onerror=()=>r()});
-const dbDel=id=>new Promise(r=>{delete mem[id];if(!db)return r();const t=db.transaction('d','readwrite');t.objectStore('d').delete(id);t.oncomplete=t.onerror=()=>r()});
+const N=!!AB.recSave;
+const dbAll=()=>new Promise(r=>{if(N){try{return r(JSON.parse(AB.recList()||'[]'))}catch(e){return r([])}}if(!db)return r(Object.values(mem));const q=db.transaction('d').objectStore('d').getAll();q.onsuccess=()=>r(q.result||[]);q.onerror=()=>r(Object.values(mem))});
+const dbPut=o=>new Promise(r=>{mem[o.id]=o;if(N){try{AB.recSave(String(o.id),JSON.stringify(o))}catch(e){}return r()}if(!db)return r();const t=db.transaction('d','readwrite');t.objectStore('d').put(o);t.oncomplete=t.onerror=()=>r()});
+const dbDel=id=>new Promise(r=>{delete mem[id];if(N){try{AB.recDelete(String(id))}catch(e){}return r()}if(!db)return r();const t=db.transaction('d','readwrite');t.objectStore('d').delete(id);t.oncomplete=t.onerror=()=>r()});
 
 /* ---- helpers ---- */
 const sleep=()=>new Promise(r=>setTimeout(r,25));
 const busy=t=>{$('bt').textContent=t||'';$('busy').classList.toggle('on',!!t)};
 const cv=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
-const loadImg=f=>new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>no(new Error('تصویر نہیں کھلی'));i.src=URL.createObjectURL(f)});
+const loadImg=f=>new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>no(new Error('Could not open the image'));i.src=URL.createObjectURL(f)});
 function shrink(img,max,q){const k=Math.min(1,max/Math.max(img.width,img.height)),c=cv(Math.round(img.width*k),Math.round(img.height*k));c.getContext('2d').drawImage(img,0,0,c.width,c.height);return c.toDataURL('image/jpeg',q)}
 
 /* ---- scan engine: corners, perspective, clean ---- */
@@ -198,18 +200,18 @@ function clean(c){
 const stamp=p=>{const n=new Date();return{id:n.getTime(),name:p+'_'+n.toISOString().slice(0,10)+'_'+n.getHours()+n.getMinutes(),date:n.toLocaleString()}};
 async function doScan(files){
  try{const[,,W,H]=PAPER[S.paper],pages=[];
-  for(let n=0;n<files.length;n++){busy(`صفحہ ${n+1}/${files.length} تیار ہو رہا ہے…`);await sleep();
+  for(let n=0;n<files.length;n++){busy(`Processing page ${n+1}/${files.length}…`);await sleep();
    const img=await loadImg(files[n]),k=Math.min(1,2000/Math.max(img.width,img.height)),src=cv(Math.round(img.width*k),Math.round(img.height*k));
    src.getContext('2d').drawImage(img,0,0,src.width,src.height);
    const out=warp(src,corners(src),W,H);clean(out);pages.push(out.toDataURL('image/jpeg',.92))}
   const rec={...stamp('Scan'),type:'scan',paper:S.paper,pages};await dbPut(rec);setLT('scan');busy();openViewer(rec)
- }catch(e){busy();alert('مسئلہ آیا: '+e.message)}}
+ }catch(e){busy();alert('Error: '+e.message)}}
 async function doId(files){
- if(files.length<2){alert('براہ کرم فرنٹ اور بیک دونوں تصاویر منتخب کریں۔');return}
- try{busy('PDF بنائی جا رہی ہے…');await sleep();
+ if(files.length<2){alert('Please select both the front and back photos.');return}
+ try{busy('Creating PDF…');await sleep();
   const f=shrink(await loadImg(files[0]),1200,.85),b=shrink(await loadImg(files[1]),1200,.85);
   const rec={...stamp('CNIC'),type:'id',front:f,back:b};if(S.auto==='on'&&AB.printPdf)await printRec(rec);await dbPut(rec);setLT('id');busy();openViewer(rec)
- }catch(e){busy();alert('مسئلہ آیا: '+e.message)}}
+ }catch(e){busy();alert('Error: '+e.message)}}
 
 /* ---- output with print settings ---- */
 const tone=src=>new Promise(ok=>{const i=new Image();i.onload=()=>{const k=S.quality==='std'?.7:1,c=cv(Math.round(i.width*k),Math.round(i.height*k)),x=c.getContext('2d');x.drawImage(i,0,0,c.width,c.height);
@@ -257,9 +259,8 @@ function pdfFrom(pw,ph,pages){
  add(`trailer\n<</Size ${nid}/Root 1 0 R>>\nstartxref\n${x}\n%%EOF`);
  return new Blob(parts,{type:'application/pdf'})}
 const b64=bl=>new Promise(ok=>{const r=new FileReader();r.onload=()=>ok(r.result.split(',')[1]);r.readAsDataURL(bl)});
-const AB=window.Android||{};
 async function sharePdf(r){
- busy('PDF تیار ہو رہی ہے…');await sleep();const bl=await buildPdf(r,1,false),name=r.name+'.pdf';busy();
+ busy('Preparing PDF…');await sleep();const bl=await buildPdf(r,1,false),name=r.name+'.pdf';busy();
  if(AB.sharePdf){AB.sharePdf(await b64(bl),name);return}
  const file=new File([bl],name,{type:'application/pdf'});
  if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:r.name});return}catch(e){if(e.name==='AbortError')return}}
@@ -268,7 +269,7 @@ async function sharePdf(r){
 /* ---- viewer ---- */
 let cur=null;
 async function openViewer(r){
- cur=r;const[pw,ph]=size(r);busy('پیش منظر بن رہا ہے…');await sleep();
+ cur=r;const[pw,ph]=size(r);busy('Building preview…');await sleep();
  const base=[];
  if(r.type==='id'){const f=await tone(r.front),b=await tone(r.back);let pg='';
   for(let i=0;i<4;i++){const y=Y0+i*GAP;pg+=`<div class="card" style="left:${X1}mm;top:${y}mm"><img src="${f}"></div><div class="card" style="left:${X2}mm;top:${y}mm"><img src="${b}"></div>`}
@@ -277,12 +278,12 @@ async function openViewer(r){
  const idx=pickRange(base.length);let h='';
  for(let c=0;c<S.copies;c++)idx.forEach(i=>h+=`<div class="page" style="width:${pw}mm;height:${ph}mm">${base[i-1]}</div>`);
  $('pages').innerHTML=h;$('pgs').textContent=`@page{size:${pw}mm ${ph}mm;margin:0}`;
- $('v-info').textContent=`${r.type==='id'?'A4':r.paper} · ${QN[S.quality]} · ${CN[S.color]} · ×${S.copies}`+(S.range?' · ص '+S.range:'');
+ $('v-info').textContent=`${r.type==='id'?'A4':r.paper} · ${QN[S.quality]} · ${CN[S.color]} · ×${S.copies}`+(S.range?' · Pages '+S.range:'');
  busy();$('viewer').classList.add('open');$('viewer').scrollTop=0;fit();renderList()}
 const closeViewer=()=>{$('viewer').classList.remove('open');$('pages').innerHTML='';cur=null};
 function fit(){if(!cur)return;const w=size(cur)[0]*3.7795,k=Math.min(1,(innerWidth-16)/w);document.querySelectorAll('.page').forEach(p=>p.style.zoom=k)}
 addEventListener('resize',fit);
-async function printRec(r){busy('پرنٹر کو بھیج رہا ہوں…');await sleep();const t=await b64(await buildPdf(r,S.copies,true));busy();AB.printPdf(t,S.quality,S.color)}
+async function printRec(r){busy('Sending to printer…');await sleep();const t=await b64(await buildPdf(r,S.copies,true));busy();AB.printPdf(t,S.quality,S.color)}
 async function doPrint(){if(AB.printPdf){await printRec(cur);return}window.print()}
 
 /* ---- saved list ---- */
@@ -290,14 +291,14 @@ let LT='id';
 function setLT(t){LT=t;document.querySelectorAll('#ltab button').forEach(b=>b.classList.toggle('on',b.dataset.l===t))}
 async function renderList(){
  const items=(await dbAll()).filter(r=>r.type===LT).sort((a,b)=>b.id-a.id),L=$('list');L.innerHTML='';
- if(!items.length){L.innerHTML='<div class="empty">اس فہرست میں ابھی کوئی PDF محفوظ نہیں۔<br>ہوم سے '+(LT==='id'?'آئی ڈی کارڈ':'اسکین')+' بنائیں۔</div>';return}
+ if(!items.length){L.innerHTML='<div class="empty">No PDFs saved here yet.<br>Create one from Home ('+(LT==='id'?'ID Card':'Scan')+').</div>';return}
  items.forEach(r=>{
   const el=document.createElement('div');el.className='row';
-  el.innerHTML=`<div class="top"><img src="${r.type==='id'?r.front:r.pages[0]}"><div><div class="nm">${r.name}</div><div class="dt">${r.date}</div><span class="tag ${r.type}">${r.type==='id'?'آئی ڈی کارڈ':'اسکین · '+r.pages.length+' صفحے'}</span></div></div>
-  <div class="btns"><button class="btn">${svg('print')}کھولیں / پرنٹ</button><button class="btn o">${svg('share')}شیئر</button><button class="btn d">${svg('trash')}</button></div>`;
+  el.innerHTML=`<div class="top"><img src="${r.type==='id'?r.front:r.pages[0]}"><div><div class="nm">${r.name}</div><div class="dt">${r.date}</div><span class="tag ${r.type}">${r.type==='id'?'ID Card':'Scan · '+r.pages.length+' pages'}</span></div></div>
+  <div class="btns"><button class="btn">${svg('print')}Open / Print</button><button class="btn o">${svg('share')}Share</button><button class="btn d">${svg('trash')}</button></div>`;
   const[a,b,c]=el.querySelectorAll('button');
   a.onclick=()=>openViewer(r);b.onclick=()=>sharePdf(r);
-  c.onclick=async()=>{if(confirm('یہ PDF ڈیلیٹ کر دیں؟')){await dbDel(r.id);renderList()}};
+  c.onclick=async()=>{if(confirm('Delete this PDF?')){await dbDel(r.id);renderList()}};
   L.appendChild(el)})}
 
 /* ---- tabs & settings ---- */
