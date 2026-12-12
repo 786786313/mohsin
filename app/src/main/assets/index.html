@@ -115,6 +115,8 @@ nav button.on{color:var(--ac);font-weight:700}
  <div class="pages" id="pages"></div>
 </div>
 <script>
+window.addEventListener('error',e=>{try{window.Android&&Android.msg&&Android.msg('Page error: '+e.message)}catch(_){}});
+window.addEventListener('unhandledrejection',e=>{try{window.Android&&Android.msg&&Android.msg('Page error: '+((e.reason&&e.reason.message)||e.reason))}catch(_){}});
 const $=id=>document.getElementById(id);
 const AB=window.Android||{};
 const IC={home:'M3 11l9-8 9 8v10a1 1 0 0 1-1 1h-5v-7h-6v7H4a1 1 0 0 1-1-1z',folder:'M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z',sliders:'M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1M13 4v4M7 10v4M15 16v4',scan:'M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M7 12h10',id:'M3 6h18v12H3zM13 10h5M13 14h4M6 15c.5-2.5 3.500-2.500 4 0M8 11.500a1.200 1.200 0 1 0 .01 0',share:'M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7M16 6l-4-4-4 4M12 2v13',print:'M6 9V3h12v6M6 18H4a1 1 0 0 1-1-1v-6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v6a1 1 0 0 1-1 1h-2M7 14h10v7H7z',trash:'M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3',back:'M19 12H5M11 6l-6 6 6 6'};
@@ -143,7 +145,7 @@ const dbDel=id=>new Promise(r=>{delete mem[id];if(N){try{AB.recDelete(String(id)
 const sleep=()=>new Promise(r=>setTimeout(r,25));
 const busy=t=>{$('bt').textContent=t||'';$('busy').classList.toggle('on',!!t)};
 const cv=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
-const loadImg=f=>new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>no(new Error('Could not open the image'));i.src=URL.createObjectURL(f)});
+const loadImg=f=>new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>no(new Error('Could not open the image'));i.src=typeof f==='string'?f:URL.createObjectURL(f)});
 function shrink(img,max,q){const k=Math.min(1,max/Math.max(img.width,img.height)),c=cv(Math.round(img.width*k),Math.round(img.height*k));c.getContext('2d').drawImage(img,0,0,c.width,c.height);return c.toDataURL('image/jpeg',q)}
 
 /* ---- scan engine: corners, perspective, clean ---- */
@@ -205,13 +207,13 @@ async function doScan(files){
    const img=await loadImg(files[n]),k=Math.min(1,2000/Math.max(img.width,img.height)),src=cv(Math.round(img.width*k),Math.round(img.height*k));
    src.getContext('2d').drawImage(img,0,0,src.width,src.height);
    const out=warp(src,corners(src),W,H);clean(out);pages.push(out.toDataURL('image/jpeg',.92))}
-  const rec={...stamp('Scan'),type:'scan',paper:S.paper,pages};await dbPut(rec);setLT('scan');busy();openViewer(rec)
+  const rec={...stamp('Scan'),type:'scan',paper:S.paper,pages};await dbPut(rec);if(AB.msg)AB.msg('Saved to the A4 PDF list');setLT('scan');busy();openViewer(rec)
  }catch(e){busy();alert('Error: '+e.message)}}
 async function doId(files){
  if(files.length<2){alert('Please select both the front and back photos.');return}
  try{busy('Creating PDF…');await sleep();
   const f=shrink(await loadImg(files[0]),1200,.85),b=shrink(await loadImg(files[1]),1200,.85);
-  const rec={...stamp('CNIC'),type:'id',front:f,back:b};if(S.auto==='on'&&AB.printPdf){try{await printRec(rec)}catch(e){busy();alert('Print error: '+e.message)}}await dbPut(rec);setLT('id');busy();openViewer(rec)
+  const rec={...stamp('CNIC'),type:'id',front:f,back:b};if(S.auto==='on'&&AB.printPdf){try{await printRec(rec)}catch(e){busy();alert('Print error: '+e.message)}}await dbPut(rec);if(AB.msg)AB.msg('Saved to the CNIC list');setLT('id');busy();openViewer(rec)
  }catch(e){busy();alert('Error: '+e.message)}}
 
 /* ---- output with print settings ---- */
@@ -311,7 +313,9 @@ function segs(){document.querySelectorAll('.seg[data-k]').forEach(s=>{const k=s.
   b.className=S[k]===v?'on':'';b.onclick=()=>{S[k]=v;save();segs()};s.appendChild(b)})})}
 const cnt=d=>{S.copies=Math.max(1,Math.min(99,S.copies+d));$('cn').textContent=S.copies;save()};
 $('cm').onclick=()=>cnt(-1);$('cp').onclick=()=>cnt(1);
-$('b-scan').onclick=()=>$('in-scan').click();$('b-id').onclick=()=>$('in-id').click();
+$('b-scan').onclick=()=>AB.pickImages?AB.pickImages('scan'):$('in-scan').click();$('b-id').onclick=()=>AB.pickImages?AB.pickImages('id'):$('in-id').click();
+let NI=[];
+window.onNativeImage=(kind,i,total,url)=>{if(i===0)NI=[];NI.push(url);busy('Loading photos '+(i+1)+'/'+total+'…');if(NI.length===total){const l=NI;NI=[];busy();kind==='id'?doId(l):doScan(l)}};
 $('in-scan').onchange=e=>{const f=[...e.target.files];e.target.value='';if(f.length)doScan(f)};
 $('in-id').onchange=e=>{const f=[...e.target.files];e.target.value='';if(f.length)doId(f)};
 $('v-back').onclick=closeViewer;$('v-print').onclick=doPrint;$('v-share').onclick=()=>cur&&sharePdf(cur);
