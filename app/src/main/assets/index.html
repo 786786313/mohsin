@@ -91,10 +91,11 @@ nav button.on{color:var(--ac);font-weight:700}
   <div class="set"><label>Paper size (scans)</label><div class="seg" data-k="paper" data-o="A4:A4|Legal:Legal"></div></div>
   <div class="set"><label>Print quality</label><div class="seg" data-k="quality" data-o="high:High|std:Standard"></div></div>
   <div class="set"><label>Color</label><div class="seg" data-k="color" data-o="bw:B&amp;W|col:Color"></div></div>
+  <div class="set"><label>Double-sided (duplex)</label><div class="seg" data-k="duplex" data-o="off:Off|long:Long edge|short:Short edge"></div><p class="hint">Needs a duplex unit in the printer.</p></div>
   <div class="set"><label>Print range</label><input id="rng" inputmode="text" placeholder="Empty = all pages.  Example: 1-3, 5"><p class="hint">Applies to printing only. Shared PDFs stay complete.</p></div>
   <div class="set"><label>Print ID cards right after selecting</label><div class="seg" data-k="auto" data-o="on:On|off:Off"></div></div>
   <div class="set"><label>Copies</label><div class="step"><button id="cm">−</button><output id="cn">1</output><button id="cp">+</button></div></div>
- <div class="set" id="prn" style="display:none"><label>Printer</label><p id="pinfo" style="color:var(--mut);margin-bottom:12px;"></p><button class="btn" id="psetup">Connect / change printer</button></div>
+ <div class="set" id="prn" style="display:none"><label>Printer</label><p id="pinfo" style="color:var(--mut);margin-bottom:12px;"></p><button class="btn" id="psetup">Connect / change printer</button><button class="btn o" id="ptest" style="margin-top:10px;width:100%">Print test page</button></div>
  </section>
 </div>
 <nav>
@@ -124,11 +125,11 @@ const icons=()=>document.querySelectorAll('[data-i]').forEach(e=>e.innerHTML=svg
 /* ---- layout & paper ---- */
 const CW=98.5,CH=62,X1=5.5,X2=106,Y0=21.5,GAP=64; /* A4: 2 columns x 4 rows, 2mm gaps */
 const PAPER={A4:[210,297,1240,1754],Legal:[215.9,355.6,1275,2100]};
-let S={paper:'A4',quality:'high',color:'bw',copies:1,range:'',auto:'on'};
+let S={paper:'A4',quality:'high',color:'bw',copies:1,range:'',auto:'on',duplex:'off'};
 try{Object.assign(S,JSON.parse((AB.getSettings?AB.getSettings():localStorage.getItem('ss'))||'{}'))}catch(e){}
 const save=()=>{try{AB.setSettings?AB.setSettings(JSON.stringify(S)):localStorage.setItem('ss',JSON.stringify(S))}catch(e){}chips()};
 const QN={high:'High',std:'Standard'},CN={bw:'B&W',col:'Color'};
-function chips(){$('chips').innerHTML=[S.paper,QN[S.quality],CN[S.color],'×'+S.copies].concat(S.range?['Pages '+S.range]:[]).map(t=>`<span class="chip">${t}</span>`).join('')}
+function chips(){$('chips').innerHTML=[S.paper,QN[S.quality],CN[S.color],'×'+S.copies].concat(S.duplex!=='off'?['Duplex']:[],S.range?['Pages '+S.range]:[]).map(t=>`<span class="chip">${t}</span>`).join('')}
 
 /* ---- storage ---- */
 let db=null;const mem={};
@@ -278,12 +279,12 @@ async function openViewer(r){
  const idx=pickRange(base.length);let h='';
  for(let c=0;c<S.copies;c++)idx.forEach(i=>h+=`<div class="page" style="width:${pw}mm;height:${ph}mm">${base[i-1]}</div>`);
  $('pages').innerHTML=h;$('pgs').textContent=`@page{size:${pw}mm ${ph}mm;margin:0}`;
- $('v-info').textContent=`${r.type==='id'?'A4':r.paper} · ${QN[S.quality]} · ${CN[S.color]} · ×${S.copies}`+(S.range?' · Pages '+S.range:'');
+ $('v-info').textContent=`${r.type==='id'?'A4':r.paper} · ${QN[S.quality]} · ${CN[S.color]} · ×${S.copies}`+(S.duplex!=='off'?' · Duplex':'')+(S.range?' · Pages '+S.range:'');
  busy();$('viewer').classList.add('open');$('viewer').scrollTop=0;fit();renderList()}
 const closeViewer=()=>{$('viewer').classList.remove('open');$('pages').innerHTML='';cur=null};
 function fit(){if(!cur)return;const w=size(cur)[0]*3.7795,k=Math.min(1,(innerWidth-16)/w);document.querySelectorAll('.page').forEach(p=>p.style.zoom=k)}
 addEventListener('resize',fit);
-async function printRec(r){busy('Sending to printer…');await sleep();const t=await b64(await buildPdf(r,S.copies,true));busy();AB.printPdf(t,S.quality,S.color)}
+async function printRec(r){busy('Sending to printer…');await sleep();const t=await b64(await buildPdf(r,S.copies,true));busy();AB.printPdf(t,S.quality,S.color,S.duplex)}
 async function doPrint(){if(AB.printPdf){await printRec(cur);return}window.print()}
 
 /* ---- saved list ---- */
@@ -305,7 +306,7 @@ async function renderList(){
 function tab(t){document.querySelectorAll('.pg').forEach(p=>p.classList.toggle('on',p.id==='p-'+t));
  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));if(t==='saved')renderList();scrollTo(0,0)}
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>tab(b.dataset.t));
-function segs(){document.querySelectorAll('.seg').forEach(s=>{const k=s.dataset.k;s.innerHTML='';
+function segs(){document.querySelectorAll('.seg[data-k]').forEach(s=>{const k=s.dataset.k;s.innerHTML='';
  s.dataset.o.split('|').forEach(o=>{const[v,l]=o.split(':'),b=document.createElement('button');b.textContent=l;
   b.className=S[k]===v?'on':'';b.onclick=()=>{S[k]=v;save();segs()};s.appendChild(b)})})}
 const cnt=d=>{S.copies=Math.max(1,Math.min(99,S.copies+d));$('cn').textContent=S.copies;save()};
@@ -315,7 +316,7 @@ $('in-scan').onchange=e=>{const f=[...e.target.files];e.target.value='';if(f.len
 $('in-id').onchange=e=>{const f=[...e.target.files];e.target.value='';if(f.length)doId(f)};
 $('v-back').onclick=closeViewer;$('v-print').onclick=doPrint;$('v-share').onclick=()=>cur&&sharePdf(cur);
 $('v-info').onclick=()=>{closeViewer();tab('set')};
-if(AB.printerSetup){$('prn').style.display='block';$('psetup').onclick=()=>AB.printerSetup();$('pinfo').textContent=AB.printerInfo()}
+if(AB.printerSetup){$('prn').style.display='block';$('psetup').onclick=()=>AB.printerSetup();$('ptest').onclick=()=>AB.printTest&&AB.printTest();$('pinfo').textContent=AB.printerInfo()}
 window.setPrinterInfo=t=>{$('pinfo').textContent=t};
 window.goBack=()=>{if($('viewer').classList.contains('open')){closeViewer();return true}if(!$('p-home').classList.contains('on')){tab('home');return true}return false};
 $('rng').value=S.range||'';$('rng').oninput=e=>{S.range=e.target.value;save()};
