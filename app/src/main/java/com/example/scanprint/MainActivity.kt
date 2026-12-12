@@ -4,6 +4,7 @@ import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
+import android.graphics.Matrix
 import android.graphics.pdf.PdfRenderer
 import android.net.Uri
 import android.net.nsd.NsdManager
@@ -27,6 +28,9 @@ import android.util.Base64
 import android.webkit.JavascriptInterface
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
+import android.webkit.WebViewClient
 import android.webkit.WebView
 import android.widget.EditText
 import android.widget.Toast
@@ -55,6 +59,8 @@ class MainActivity : AppCompatActivity() {
     private val prefs by lazy { getSharedPreferences("p", Context.MODE_PRIVATE) }
     private lateinit var web: WebView
     private var fileCb: ValueCallback<Array<Uri>>? = null
+    private var probeErr = ""
+    private val recDir by lazy { File(filesDir, "recs").also { it.mkdirs() } }
 
     private val picker = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
         fileCb?.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(r.resultCode, r.data))
@@ -78,8 +84,17 @@ class MainActivity : AppCompatActivity() {
                 return try { picker.launch(p.createIntent()); true } catch (e: Exception) { fileCb = null; false }
             }
         }
-        val html = assets.open("index.html").bufferedReader().use { it.readText() }
-        web.loadDataWithBaseURL("https://scanprint.local/", html, "text/html", "utf-8", null)
+        // Serve the bundled page from a real https origin so storage works reliably
+        web.webViewClient = object : WebViewClient() {
+            override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
+                if (request.url.host == "scanprint.local") {
+                    val path = (request.url.path ?: "").trimStart('/').ifEmpty { "index.html" }
+                    return try { WebResourceResponse("text/html", "utf-8", assets.open(path)) } catch (e: Exception) { null }
+                }
+                return null
+            }
+        }
+        web.loadUrl("https://scanprint.local/index.html")
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
@@ -109,6 +124,18 @@ class MainActivity : AppCompatActivity() {
     // JS -> Android
     inner class Bridge {
         @JavascriptInterface fun printerInfo(): String = infoText()
+        @JavascriptInterface fun getSettings(): String = prefs.getString("settings", "") ?: ""
+        @JavascriptInterface fun setSettings(j: String) { prefs.edit().putString("settings", j).apply() }
+        @JavascriptInterface fun recSave(id: String, json: String) { File(recDir, id.filter { it.isDigit() } + ".json").writeText(json) }
+        @JavascriptInterface fun recDelete(id: String) { File(recDir, id.filter { it.isDigit() } + ".json").delete() }
+        @JavascriptInterface fun recList(): String {
+            val sb = StringBuilder("[")
+            var first = true
+            recDir.listFiles()?.filter { it.name.endsWith(".json") }?.forEach {
+                if (!first) sb.append(','); first = false; sb.append(it.readText())
+            }
+            return sb.append("]").toString()
+        }
         @JavascriptInterface fun printerSetup() { runOnUiThread { setup() } }
         @JavascriptInterface fun printPdf(b64: String, quality: String, color: String) {
             val f = File(cacheDir, "job.pdf")
@@ -229,7 +256,7 @@ class MainActivity : AppCompatActivity() {
                     try { Socket().use { it.connect(InetSocketAddress(ip, 9100), 2500) }; true } catch (e: Exception) { false }
                 }
                 val b = AlertDialog.Builder(this@MainActivity).setTitle("IPP not available")
-                    .setMessage("Could not talk IPP to $ip.\n\n• Same Wi-Fi?\n• IP correct?\n\nPort 9100 (PCL) works with most Kyocera printers.")
+                    .setMessage("Could not talk IPP to $ip.\n\n• Same Wi-Fi?\n• IP correct?\n\nPort 9100: " + (if (raw) "reachable" else "NOT reachable") + "\nDetails: " + probeErr)
                     .setNegativeButton("Use Android system print") { _, _ ->
                         prefs.edit().putString("mode", "system").apply(); pushInfo()
                     }
@@ -245,13 +272,14 @@ class MainActivity : AppCompatActivity() {
     private fun probe(ip: String): Pair<String, String>? {
         val tries = listOf("631" to "/ipp/print", "631" to "/ipp", "631" to "/ipp/lp",
             "631" to "/", "80" to "/ipp/print", "80" to "/ipp")
+        probeErr = ""
         for ((port, path) in tries) {
             val url = "http://$ip:$port$path"
             val puri = "ipp://$ip:$port$path"
             try {
                 val code = ipp(url, puri, 0x000B, null, 2500)
                 if (code in 0..0xFF) return Pair(url, puri)
-            } catch (e: Exception) { }
+            } catch (e: Exception) { if (probeErr.isEmpty()) probeErr = e.message ?: e.toString() }
         }
         return null
     }
@@ -298,10 +326,6 @@ class MainActivity : AppCompatActivity() {
             val wPx = (p.width / 72f * dpi).toInt()
             val hPx = (p.height / 72f * dpi).toInt()
             val code = if (p.height > 950) "3" else if (p.height > 815) "26" else "2"   // legal / A4 / letter
-            val bmp = Bitmap.createBitmap(wPx, hPx, Bitmap.Config.ARGB_8888)
-            bmp.eraseColor(-1)
-            p.render(bmp, null, null, PdfRenderer.Page.RENDER_MODE_FOR_PRINT)
-            p.close()
             val w = wPx - 2 * m
             val h = hPx - 2 * m
             val bpr = (w + 7) / 8
@@ -311,27 +335,41 @@ class MainActivity : AppCompatActivity() {
             var e0 = IntArray(w + 2)
             var e1 = IntArray(w + 2)
             val hdr = (E + "*b" + bpr + "W").toByteArray(iso)
-            for (y in 0 until h) {
-                bmp.getPixels(px, 0, w, m, m + y, w, 1)
-                java.util.Arrays.fill(row, 0.toByte())
-                for (x in 0 until w) {
-                    val c = px[x]
-                    val g = (((c shr 16) and 0xFF) * 30 + ((c shr 8) and 0xFF) * 59 + (c and 0xFF) * 11) / 100
-                    val v = g * 16 + e0[x + 1]
-                    val nv = if (v < 2048) 0 else 4080
-                    if (nv == 0) row[x shr 3] = (row[x shr 3].toInt() or (0x80 shr (x and 7))).toByte()
-                    val e = v - nv
-                    e0[x + 2] += e * 7 / 16
-                    e1[x] += e * 3 / 16
-                    e1[x + 1] += e * 5 / 16
-                    e1[x + 2] += e / 16
+            val bandH = 256
+            val band = Bitmap.createBitmap(wPx, bandH, Bitmap.Config.ARGB_8888)
+            val sc = dpi / 72f
+            var done = 0
+            while (done < h) {
+                val rows = minOf(bandH, h - done)
+                band.eraseColor(-1)
+                val mx = Matrix()
+                mx.postScale(sc, sc)
+                mx.postTranslate(0f, -(m + done).toFloat())
+                p.render(band, null, mx, PdfRenderer.Page.RENDER_MODE_FOR_PRINT)
+                for (y in 0 until rows) {
+                    band.getPixels(px, 0, w, m, y, w, 1)
+                    java.util.Arrays.fill(row, 0.toByte())
+                    for (x in 0 until w) {
+                        val c = px[x]
+                        val g = (((c shr 16) and 0xFF) * 30 + ((c shr 8) and 0xFF) * 59 + (c and 0xFF) * 11) / 100
+                        val v = g * 16 + e0[x + 1]
+                        val nv = if (v < 2048) 0 else 4080
+                        if (nv == 0) row[x shr 3] = (row[x shr 3].toInt() or (0x80 shr (x and 7))).toByte()
+                        val e = v - nv
+                        e0[x + 2] += e * 7 / 16
+                        e1[x] += e * 3 / 16
+                        e1[x + 1] += e * 5 / 16
+                        e1[x + 2] += e / 16
+                    }
+                    val t = e0; e0 = e1; e1 = t
+                    java.util.Arrays.fill(e1, 0)
+                    out.write(hdr); out.write(row)
                 }
-                val t = e0; e0 = e1; e1 = t
-                java.util.Arrays.fill(e1, 0)
-                out.write(hdr); out.write(row)
+                done += rows
             }
+            band.recycle()
+            p.close()
             out.write((E + "*rC" + "\u000c").toByteArray(iso))
-            bmp.recycle()
         }
         r.close(); pfd.close()
         out.write((E + "E").toByteArray(iso))
