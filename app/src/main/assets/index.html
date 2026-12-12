@@ -125,7 +125,7 @@ const icons=()=>document.querySelectorAll('[data-i]').forEach(e=>e.innerHTML=svg
 
 /* ---- layout & paper ---- */
 const CW=98.5,CH=62,X1=5.5,X2=106,Y0=21.5,GAP=64; /* A4: 2 columns x 4 rows, 2mm gaps */
-const PAPER={A4:[210,297,1240,1754],Legal:[215.9,355.6,1275,2100]};
+const PAPER={A4:[210,297,1654,2339],Legal:[215.9,355.6,1700,2800]};
 let S={paper:'A4',quality:'high',color:'bw',copies:1,range:'',auto:'on',duplex:'off'};
 try{Object.assign(S,JSON.parse((AB.getSettings?AB.getSettings():localStorage.getItem('ss'))||'{}'))}catch(e){}
 S.color='bw';
@@ -148,30 +148,101 @@ const cv=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;r
 const loadImg=f=>new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>no(new Error('Could not open the image'));i.src=typeof f==='string'?f:URL.createObjectURL(f)});
 function shrink(img,max,q){const k=Math.min(1,max/Math.max(img.width,img.height)),c=cv(Math.round(img.width*k),Math.round(img.height*k));c.getContext('2d').drawImage(img,0,0,c.width,c.height);return c.toDataURL('image/jpeg',q)}
 
-/* ---- scan engine: corners, perspective, clean ---- */
-function corners(src){
- const s=Math.min(1,400/Math.max(src.width,src.height)),w=Math.round(src.width*s),h=Math.round(src.height*s),n=w*h;
- const c=cv(w,h),x=c.getContext('2d');x.drawImage(src,0,0,w,h);
- const d=x.getImageData(0,0,w,h).data,g=new Uint8Array(n),hi=new Array(256).fill(0);
- for(let i=0;i<n;i++){const v=(d[i*4]*.299+d[i*4+1]*.587+d[i*4+2]*.114)|0;g[i]=v;hi[v]++}
- let sum=0;for(let i=0;i<256;i++)sum+=i*hi[i];
- let sb=0,wb=0,mx=0,th=128;
- for(let i=0;i<256;i++){wb+=hi[i];if(!wb)continue;const wf=n-wb;if(!wf)break;sb+=i*hi[i];const mb=sb/wb,mf=(sum-sb)/wf,v=wb*wf*(mb-mf)*(mb-mf);if(v>mx){mx=v;th=i}}
- const m=new Uint8Array(n);for(let i=0;i<n;i++)m[i]=g[i]>th?1:0;
- const lab=new Uint8Array(n),st=new Int32Array(n);let best=null;
- for(let p=0;p<n;p++){
-  if(!m[p]||lab[p])continue;let sp=0,area=0;st[sp++]=p;lab[p]=1;
-  const e={a:-1e9,b:1e9,c:-1e9,d:1e9};
-  while(sp){const q=st[--sp],qx=q%w,qy=(q/w)|0;area++;const sa=qx+qy,df=qx-qy;
-   if(sa>e.a){e.a=sa;e.pa=[qx,qy]}if(sa<e.b){e.b=sa;e.pb=[qx,qy]}if(df>e.c){e.c=df;e.pc=[qx,qy]}if(df<e.d){e.d=df;e.pd=[qx,qy]}
-   if(qx>0&&m[q-1]&&!lab[q-1]){lab[q-1]=1;st[sp++]=q-1}
-   if(qx<w-1&&m[q+1]&&!lab[q+1]){lab[q+1]=1;st[sp++]=q+1}
-   if(qy>0&&m[q-w]&&!lab[q-w]){lab[q-w]=1;st[sp++]=q-w}
-   if(qy<h-1&&m[q+w]&&!lab[q+w]){lab[q+w]=1;st[sp++]=q+w}}
-  if(!best||area>best.area)best={area,e}}
- const f=src.width/w;
- if(!best||best.area<n*.15)return[[0,0],[src.width,0],[src.width,src.height],[0,src.height]];
- const e=best.e;return[e.pb,e.pc,e.pa,e.pd].map(p=>[p[0]*f,p[1]*f])}
+/* ---- scan engine: edge detection, perspective, enhancement ---- */
+const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
+function boxBlur(a,w,h,r){
+ const t=new Float32Array(a.length),o=new Float32Array(a.length);
+ for(let y=0;y<h;y++){let s=0,c=0;const row=y*w;for(let x=-r;x<w;x++){const ad=x+r,rm=x-r-1;if(ad<w){s+=a[row+ad];c++}if(rm>=0){s-=a[row+rm];c--}if(x>=0)t[row+x]=s/c}}
+ for(let x=0;x<w;x++){let s=0,c=0;for(let y=-r;y<h;y++){const ad=y+r,rm=y-r-1;if(ad<h){s+=t[ad*w+x];c++}if(rm>=0){s-=t[rm*w+x];c--}if(y>=0)o[y*w+x]=s/c}}
+ return o}
+function otsuHist(hi,n){let sum=0;for(let i=0;i<hi.length;i++)sum+=i*hi[i];let sb=0,wb=0,mx=0,th=hi.length>>1;
+ for(let i=0;i<hi.length;i++){wb+=hi[i];if(!wb)continue;const wf=n-wb;if(!wf)break;sb+=i*hi[i];const mb=sb/wb,mf=(sum-sb)/wf,v=wb*wf*(mb-mf)*(mb-mf);if(v>mx){mx=v;th=i}}return th}
+function solidify(m,w,h){
+ const n=w*h,seen=new Uint8Array(n),st=new Int32Array(n);let sp=0;
+ const push=p=>{if(!m[p]&&!seen[p]){seen[p]=1;st[sp++]=p}};
+ for(let x=0;x<w;x++){push(x);push((h-1)*w+x)}for(let y=0;y<h;y++){push(y*w);push(y*w+w-1)}
+ while(sp){const p=st[--sp],x=p%w,y=(p/w)|0;if(x>0)push(p-1);if(x<w-1)push(p+1);if(y>0)push(p-w);if(y<h-1)push(p+w)}
+ const o=new Uint8Array(n);for(let i=0;i<n;i++)o[i]=seen[i]?0:1;return o}
+function morph(m,w,h,r,grow){const f=new Float32Array(m.length);for(let i=0;i<m.length;i++)f[i]=m[i];const b=boxBlur(f,w,h,r),o=new Uint8Array(m.length);
+ for(let i=0;i<m.length;i++)o[i]=grow?(b[i]>.001?1:0):(b[i]>.999?1:0);return o}
+function comps(m,w,h){
+ const n=w*h,lab=new Uint8Array(n),st=new Int32Array(n),res=[];
+ for(let p=0;p<n;p++){if(!m[p]||lab[p])continue;let sp=0,area=0;st[sp++]=p;lab[p]=1;const pts=[];
+  while(sp){const q=st[--sp],x=q%w,y=(q/w)|0;area++;let e=false;
+   if(x>0){if(m[q-1]){if(!lab[q-1]){lab[q-1]=1;st[sp++]=q-1}}else e=true}else e=true;
+   if(x<w-1){if(m[q+1]){if(!lab[q+1]){lab[q+1]=1;st[sp++]=q+1}}else e=true}else e=true;
+   if(y>0){if(m[q-w]){if(!lab[q-w]){lab[q-w]=1;st[sp++]=q-w}}else e=true}else e=true;
+   if(y<h-1){if(m[q+w]){if(!lab[q+w]){lab[q+w]=1;st[sp++]=q+w}}else e=true}else e=true;
+   if(e)pts.push([x,y])}
+  if(area>n*0.03)res.push({area,pts})}
+ return res.sort((a,b)=>b.area-a.area).slice(0,3)}
+function hullOf(P){P=P.slice().sort((a,b)=>a[0]-b[0]||a[1]-b[1]);const cr=(o,a,b)=>(a[0]-o[0])*(b[1]-o[1])-(a[1]-o[1])*(b[0]-o[0]);
+ const lo=[];for(const p of P){while(lo.length>=2&&cr(lo[lo.length-2],lo[lo.length-1],p)<=0)lo.pop();lo.push(p)}
+ const up=[];for(let i=P.length-1;i>=0;i--){const p=P[i];while(up.length>=2&&cr(up[up.length-2],up[up.length-1],p)<=0)up.pop();up.push(p)}
+ lo.pop();up.pop();return lo.concat(up)}
+const polyArea=P=>{let s=0;for(let i=0;i<P.length;i++){const a=P[i],b=P[(i+1)%P.length];s+=a[0]*b[1]-b[0]*a[1]}return Math.abs(s)/2};
+const perim=P=>P.reduce((s,p,i)=>s+dist(p,P[(i+1)%P.length]),0);
+function ptLine(p,a,b){const dx=b[0]-a[0],dy=b[1]-a[1],l=Math.hypot(dx,dy)||1e-9;return Math.abs(dy*p[0]-dx*p[1]+b[0]*a[1]-b[1]*a[0])/l}
+function dpRec(P,a,b,eps,out){let mx=0,ix=-1;for(let i=a+1;i<b;i++){const d=ptLine(P[i],P[a],P[b]);if(d>mx){mx=d;ix=i}}if(mx>eps){dpRec(P,a,ix,eps,out);out.push(ix);dpRec(P,ix,b,eps,out)}}
+function dpClosed(H,eps){let j=0,md=0;for(let i=1;i<H.length;i++){const d=dist(H[0],H[i]);if(d>md){md=d;j=i}}
+ const c1=H.slice(0,j+1),c2=H.slice(j).concat([H[0]]),o1=[],o2=[];dpRec(c1,0,c1.length-1,eps,o1);dpRec(c2,0,c2.length-1,eps,o2);
+ return[H[0]].concat(o1.map(i=>c1[i]),[H[j]],o2.map(i=>c2[i]))}
+function minRect(H){let best=null;
+ for(let i=0;i<H.length;i++){const a=H[i],b=H[(i+1)%H.length],t=Math.atan2(b[1]-a[1],b[0]-a[0]),c=Math.cos(t),s=Math.sin(t);let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;
+  for(const p of H){const u=p[0]*c+p[1]*s,v=-p[0]*s+p[1]*c;if(u<x0)x0=u;if(u>x1)x1=u;if(v<y0)y0=v;if(v>y1)y1=v}
+  const ar=(x1-x0)*(y1-y0);if(!best||ar<best.ar)best={ar,t,x0,x1,y0,y1}}
+ const{t,x0,x1,y0,y1}=best,c=Math.cos(t),s=Math.sin(t),r=(u,v)=>[u*c-v*s,u*s+v*c];return[r(x0,y0),r(x1,y0),r(x1,y1),r(x0,y1)]}
+function approxQuad(H){const pr=perim(H),ha=polyArea(H);
+ for(let f=0.01;f<=0.16;f+=0.005){const r=dpClosed(H,pr*f);if(r.length===4){if(polyArea(r)/ha>0.9)return r;break}if(r.length<4)break}
+ return minRect(H)}
+function orderQuad(q){const cx=q.reduce((a,p)=>a+p[0],0)/q.length,cy=q.reduce((a,p)=>a+p[1],0)/q.length;
+ q=q.slice().sort((a,b)=>Math.atan2(a[1]-cy,a[0]-cx)-Math.atan2(b[1]-cy,b[0]-cx));
+ let k=0,m=1e9;q.forEach((p,i)=>{if(p[0]+p[1]<m){m=p[0]+p[1];k=i}});return q.slice(k).concat(q.slice(0,k))}
+function scoreQuad(q,area,w,h,kind){const n=w*h;
+ const[tl,tr,br,bl]=q,top=dist(tl,tr),bot=dist(bl,br),lf=dist(tl,bl),rt=dist(tr,br);
+ if(Math.min(top,bot,lf,rt)<8)return 0;
+ const sym=Math.min(top,bot)/Math.max(top,bot)*Math.min(lf,rt)/Math.max(lf,rt);
+ const ang=(a,b,c)=>{const v=[a[0]-b[0],a[1]-b[1]],u=[c[0]-b[0],c[1]-b[1]],cs=(v[0]*u[0]+v[1]*u[1])/(Math.hypot(v[0],v[1])*Math.hypot(u[0],u[1])+1e-9);return Math.acos(Math.max(-1,Math.min(1,cs)))*57.2958};
+ const dev=Math.max(Math.abs(90-ang(bl,tl,tr)),Math.abs(90-ang(tl,tr,br)),Math.abs(90-ang(tr,br,bl)),Math.abs(90-ang(br,bl,tl)));
+ const angS=Math.max(0,1-dev/45),wA=(top+bot)/2,hA=(lf+rt)/2,r=Math.max(wA,hA)/Math.min(wA,hA);
+ const f=t=>Math.exp(-Math.abs(Math.log(r/t))*2.5);
+ const asp=kind==='card'?Math.exp(-Math.abs(Math.log(r/1.585))*3):Math.max(f(1.414),f(1.647),f(1.294));
+ const qa=polyArea(q),fill=Math.min(1,area/qa),fillS=Math.max(0,Math.min(1,(fill-0.7)/0.25)),af=qa/n;
+ if(af>0.97)return 0;
+ const edge=q.filter(p=>p[0]<3||p[1]<3||p[0]>w-4||p[1]>h-4).length;
+ return fillS*angS*sym*sym*asp*Math.min(1,af/(kind==='card'?0.12:0.35))*[1,.8,.5,.3,.2][edge]}
+function refineQuad(q,pts){
+ const L=Math.min(dist(q[0],q[1]),dist(q[1],q[2])),tol=Math.max(2.5,L*.03),ls=[];
+ for(let k=0;k<4;k++){const A=q[k],B=q[(k+1)%4],dx=B[0]-A[0],dy=B[1]-A[1],len=Math.hypot(dx,dy)||1,ux=dx/len,uy=dy/len,sel=[];
+  for(const p of pts){const rx=p[0]-A[0],ry=p[1]-A[1],t=(rx*ux+ry*uy)/len;if(t>.12&&t<.88&&Math.abs(rx*uy-ry*ux)<tol)sel.push(p)}
+  if(sel.length<8)return q;
+  let mx=0,my=0;sel.forEach(p=>{mx+=p[0];my+=p[1]});mx/=sel.length;my/=sel.length;
+  let sxx=0,sxy=0,syy=0;sel.forEach(p=>{const x=p[0]-mx,y=p[1]-my;sxx+=x*x;sxy+=x*y;syy+=y*y});
+  const th=.5*Math.atan2(2*sxy,sxx-syy);ls.push({p:[mx,my],d:[Math.cos(th),Math.sin(th)]})}
+ const X=(a,b)=>{const det=-a.d[0]*b.d[1]+a.d[1]*b.d[0];if(Math.abs(det)<1e-6)return null;const rx=b.p[0]-a.p[0],ry=b.p[1]-a.p[1],t=(-rx*b.d[1]+ry*b.d[0])/det;return[a.p[0]+t*a.d[0],a.p[1]+t*a.d[1]]};
+ const o=[X(ls[3],ls[0]),X(ls[0],ls[1]),X(ls[1],ls[2]),X(ls[2],ls[3])];
+ return o.some((p,i)=>!p||dist(p,q[i])>L*.15)?q:o}
+function findQuad(src,kind){
+ const s=Math.min(1,480/Math.max(src.width,src.height)),w=Math.round(src.width*s),h=Math.round(src.height*s),n=w*h;
+ const x=cv(w,h).getContext('2d');x.drawImage(src,0,0,w,h);const d=x.getImageData(0,0,w,h).data;
+ const g=new Float32Array(n);for(let i=0;i<n;i++)g[i]=d[i*4]*.299+d[i*4+1]*.587+d[i*4+2]*.114;
+ const gb=boxBlur(g,w,h,2),hist=new Array(256).fill(0);for(let i=0;i<n;i++)hist[gb[i]|0]++;
+ const th=otsuHist(hist,n),bs=[[],[],[]],addB=p=>{for(let c=0;c<3;c++)bs[c].push(d[p*4+c])};
+ for(let i=0;i<w;i+=2){addB(i);addB((h-1)*w+i)}for(let j=0;j<h;j+=2){addB(j*w);addB(j*w+w-1)}
+ const med=bs.map(a=>{a.sort((p,q)=>p-q);return a[a.length>>1]}),dd=new Float32Array(n),dh=new Array(256).fill(0);
+ for(let i=0;i<n;i++){const v=Math.abs(d[i*4]-med[0])+Math.abs(d[i*4+1]-med[1])+Math.abs(d[i*4+2]-med[2]);dd[i]=v;dh[Math.min(255,v/3|0)]++}
+ const ddb=boxBlur(dd,w,h,1),th2=otsuHist(dh,n)*3,A=new Uint8Array(n),B=new Uint8Array(n),C=new Uint8Array(n);
+ for(let i=0;i<n;i++){A[i]=gb[i]>th?1:0;B[i]=gb[i]<th?1:0;C[i]=ddb[i]>th2?1:0}
+ const sols=[solidify(A,w,h),solidify(B,w,h),solidify(C,w,h)];
+ const gm=new Float32Array(n);
+ for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){const i=y*w+x,gx=gb[i-w+1]+2*gb[i+1]+gb[i+w+1]-gb[i-w-1]-2*gb[i-1]-gb[i+w-1],gy=gb[i+w-1]+2*gb[i+w]+gb[i+w+1]-gb[i-w-1]-2*gb[i-w]-gb[i-w+1];gm[i]=Math.hypot(gx,gy)}
+ for(const t of[10,20,40]){const E=new Uint8Array(n);for(let i=0;i<n;i++)E[i]=gm[i]>t?1:0;sols.push(morph(solidify(morph(E,w,h,2,true),w,h),w,h,2,false))}
+ let best=null;
+ for(const sm of sols)for(const cp of comps(sm,w,h)){const H=hullOf(cp.pts);if(H.length<4)continue;
+  const q=orderQuad(approxQuad(H)),sc=scoreQuad(q,cp.area,w,h,kind);if(!best||sc>best.sc)best={q,sc,pts:cp.pts}}
+ if(!best||best.sc<0.12)return[[0,0],[src.width,0],[src.width,src.height],[0,src.height]];
+ const fs=1/s,bq=refineQuad(best.q,best.pts),cx=bq.reduce((a,p)=>a+p[0],0)/4,cy=bq.reduce((a,p)=>a+p[1],0)/4;
+ return bq.map(p=>{const dx=cx-p[0],dy=cy-p[1],l=Math.hypot(dx,dy)||1,k=(kind==='doc'?5:1.2)/l;return[(p[0]+dx*k)*fs,(p[1]+dy*k)*fs]})}
 function homog(dst,sp){
  const A=[],b=[];
  for(let i=0;i<4;i++){const[x,y]=dst[i],[u,v]=sp[i];A.push([x,y,1,0,0,0,-u*x,-u*y]);b.push(u);A.push([0,0,0,x,y,1,-v*x,-v*y]);b.push(v)}
@@ -179,8 +250,7 @@ function homog(dst,sp){
   for(let r=i+1;r<8;r++){const f=A[r][i]/A[i][i];for(let c=i;c<8;c++)A[r][c]-=f*A[i][c];b[r]-=f*b[i]}}
  const h=[];for(let i=7;i>=0;i--){let s=b[i];for(let c=i+1;c<8;c++)s-=A[i][c]*h[c];h[i]=s/A[i][i]}return h}
 function warp(src,q,W,H){
- const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
- if(dist(q[0],q[1])>dist(q[1],q[2]))q=[q[1],q[2],q[3],q[0]];
+ if((dist(q[0],q[1])>dist(q[1],q[2]))!==(W>H))q=[q[1],q[2],q[3],q[0]];
  const h=homog([[0,0],[W,0],[W,H],[0,H]],q),sw=src.width,sh=src.height,sd=src.getContext('2d').getImageData(0,0,sw,sh).data;
  const out=cv(W,H),ox=out.getContext('2d'),od=ox.createImageData(W,H),o=od.data;
  for(let y=0;y<H;y++)for(let x=0;x<W;x++){
@@ -189,30 +259,49 @@ function warp(src,q,W,H){
   const fx=u-x0,fy=v-y0,p=(y0*sw+x0)*4,p2=p+sw*4;
   for(let c=0;c<3;c++)o[i+c]=sd[p+c]*(1-fx)*(1-fy)+sd[p+4+c]*fx*(1-fy)+sd[p2+c]*(1-fx)*fy+sd[p2+4+c]*fx*fy;o[i+3]=255}
  ox.putImageData(od,0,0);return out}
-function clean(c){
- const W=c.width,H=c.height,x=c.getContext('2d'),id=x.getImageData(0,0,W,H),d=id.data;
- const a=cv(Math.ceil(W/3),Math.ceil(H/3));a.getContext('2d').drawImage(c,0,0,a.width,a.height);
- const s=cv(Math.ceil(W/12),Math.ceil(H/12));s.getContext('2d').drawImage(a,0,0,s.width,s.height);
- const b=cv(W,H),bx=b.getContext('2d');bx.imageSmoothingQuality='high';bx.drawImage(s,0,0,W,H);
- const bd=bx.getImageData(0,0,W,H).data;
- for(let i=0;i<d.length;i+=4){const k=255/(bd[i]*.299+bd[i+1]*.587+bd[i+2]*.114+1);
-  for(let j=0;j<3;j++){let v=(d[i+j]*k-110)/130*255;d[i+j]=v<0?0:v>255?255:v}}
- x.putImageData(id,0,0)}
+/* enhancement */
+function sharpen(d,W,H,amt){const n=W*H,Y=new Float32Array(n);for(let i=0;i<n;i++)Y[i]=d[i*4]*.299+d[i*4+1]*.587+d[i*4+2]*.114;
+ const Yb=boxBlur(Y,W,H,1);for(let i=0;i<n;i++){const k=amt*(Y[i]-Yb[i]),j=i*4;for(let c=0;c<3;c++){const v=d[j+c]+k;d[j+c]=v<0?0:v>255?255:v}}}
+function pct(d,n,p){const h=new Uint32Array(256);for(let i=0;i<n;i++)h[(d[i*4]*.299+d[i*4+1]*.587+d[i*4+2]*.114)|0]++;let s=0;const t=n*p;for(let i=0;i<256;i++){s+=h[i];if(s>=t)return i}return 255}
+function gridMap(d,W,H,B,mode){const gw=Math.ceil(W/B),gh=Math.ceil(H/B),a=new Float32Array(gw*gh),cn=new Float32Array(gw*gh);
+ for(let y=0;y<H;y++){const gy=(y/B)|0;for(let x=0;x<W;x++){const i=(y*W+x)*4,l=d[i]*.299+d[i+1]*.587+d[i+2]*.114,k=gy*gw+((x/B)|0);if(mode==='max'){if(l>a[k])a[k]=l}else{a[k]+=l;cn[k]++}}}
+ if(mode!=='max')for(let i=0;i<a.length;i++)a[i]/=cn[i]||1;
+ return{g:boxBlur(boxBlur(a,gw,gh,1),gw,gh,1),gw,gh}}
+function gridAt(G,B,x,y){const fx=Math.max(0,Math.min(G.gw-1,(x+.5)/B-.5)),fy=Math.max(0,Math.min(G.gh-1,(y+.5)/B-.5)),x0=fx|0,y0=fy|0,x1=Math.min(G.gw-1,x0+1),y1=Math.min(G.gh-1,y0+1),ax=fx-x0,ay=fy-y0,g=G.g,w=G.gw;
+ return(g[y0*w+x0]*(1-ax)+g[y0*w+x1]*ax)*(1-ay)+(g[y1*w+x0]*(1-ax)+g[y1*w+x1]*ax)*ay}
+function enhanceDoc(c){ /* removes shadows and uneven light, whitens paper, darkens text, sharpens */
+ const W=c.width,H=c.height,cx=c.getContext('2d'),id=cx.getImageData(0,0,W,H),d=id.data,n=W*H,B=24,G=gridMap(d,W,H,B,'max');
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=(y*W+x)*4,k=255/Math.max(70,gridAt(G,B,x,y));for(let j=0;j<3;j++){const v=d[i+j]*k;d[i+j]=v>255?255:v}}
+ const lo=Math.min(pct(d,n,.004),110),hi=238,sc=255/(hi-lo);
+ for(let i=0;i<n*4;i+=4)for(let j=0;j<3;j++){const v=(d[i+j]-lo)*sc;d[i+j]=v<0?0:v>255?255:v}
+ sharpen(d,W,H,.7);cx.putImageData(id,0,0)}
+function enhanceCard(c){ /* evens out lighting, stretches contrast, sharpens small text */
+ const W=c.width,H=c.height,cx=c.getContext('2d'),id=cx.getImageData(0,0,W,H),d=id.data,n=W*H,B=150,G=gridMap(d,W,H,B,'mean');
+ let mean=0;for(let i=0;i<G.g.length;i++)mean+=G.g[i];mean/=G.g.length;
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=(y*W+x)*4;let k=mean/Math.max(40,gridAt(G,B,x,y));k=k<.85?.85:k>1.25?1.25:k;for(let j=0;j<3;j++){const v=d[i+j]*k;d[i+j]=v>255?255:v}}
+ const lo=pct(d,n,.005),hi=pct(d,n,.995),sc=Math.min(1.35,255/Math.max(120,hi-lo));
+ for(let i=0;i<n*4;i+=4)for(let j=0;j<3;j++){const v=(d[i+j]-lo)*sc;d[i+j]=v<0?0:v>255?255:v}
+ sharpen(d,W,H,.9);cx.putImageData(id,0,0)}
 
 /* ---- flows ---- */
 const stamp=p=>{const n=new Date();return{id:n.getTime(),name:p+'_'+n.toISOString().slice(0,10)+'_'+n.getHours()+n.getMinutes(),date:n.toLocaleString()}};
+async function prep(f,max){const img=await loadImg(f),k=Math.min(1,max/Math.max(img.width,img.height)),src=cv(Math.round(img.width*k),Math.round(img.height*k));src.getContext('2d').drawImage(img,0,0,src.width,src.height);return src}
 async function doScan(files){
  try{const[,,W,H]=PAPER[S.paper],pages=[];
-  for(let n=0;n<files.length;n++){busy(`Processing page ${n+1}/${files.length}…`);await sleep();
-   const img=await loadImg(files[n]),k=Math.min(1,2000/Math.max(img.width,img.height)),src=cv(Math.round(img.width*k),Math.round(img.height*k));
-   src.getContext('2d').drawImage(img,0,0,src.width,src.height);
-   const out=warp(src,corners(src),W,H);clean(out);pages.push(out.toDataURL('image/jpeg',.92))}
+  for(let n=0;n<files.length;n++){const t=`Page ${n+1}/${files.length}: `;
+   busy(t+'loading…');await sleep();const src=await prep(files[n],2400);
+   busy(t+'finding edges…');await sleep();const q=findQuad(src,'doc');
+   busy(t+'straightening…');await sleep();const out=warp(src,q,W,H);
+   busy(t+'enhancing…');await sleep();enhanceDoc(out);pages.push(out.toDataURL('image/jpeg',.92))}
   const rec={...stamp('Scan'),type:'scan',paper:S.paper,pages};await dbPut(rec);if(AB.msg)AB.msg('Saved to the A4 PDF list');setLT('scan');busy();openViewer(rec)
  }catch(e){busy();alert('Error: '+e.message)}}
+async function cardImg(f,t){busy(t+'finding the card…');await sleep();const src=await prep(f,2400),q=findQuad(src,'card');
+ busy(t+'straightening…');await sleep();const out=warp(src,q,1200,756);
+ busy(t+'enhancing…');await sleep();enhanceCard(out);return out.toDataURL('image/jpeg',.92)}
 async function doId(files){
  if(files.length<2){alert('Please select both the front and back photos.');return}
- try{busy('Creating PDF…');await sleep();
-  const f=shrink(await loadImg(files[0]),1200,.85),b=shrink(await loadImg(files[1]),1200,.85);
+ try{const f=await cardImg(files[0],'Front: '),b=await cardImg(files[1],'Back: ');
+  busy('Creating PDF…');await sleep();
   const rec={...stamp('CNIC'),type:'id',front:f,back:b};if(S.auto==='on'&&AB.printPdf){try{await printRec(rec)}catch(e){busy();alert('Print error: '+e.message)}}await dbPut(rec);if(AB.msg)AB.msg('Saved to the CNIC list');setLT('id');busy();openViewer(rec)
  }catch(e){busy();alert('Error: '+e.message)}}
 
