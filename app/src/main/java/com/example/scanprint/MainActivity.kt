@@ -305,6 +305,7 @@ class MainActivity : AppCompatActivity() {
     // ---------------- Print ----------------
     private fun printFile(f: File, quality: String, duplex: Int) {
         val mode = prefs.getString("mode", "")
+        toast("Print job received (" + (f.length() / 1024) + " KB)")
         if (mode == "system") { runOnUiThread { printViaSystem(Uri.fromFile(f)) }; return }
         if (mode == null || mode == "") { runOnUiThread { setup() }; return }
         lifecycleScope.launch(Dispatchers.IO) {
@@ -319,7 +320,7 @@ class MainActivity : AppCompatActivity() {
                     val code = ipp(prefs.getString("url", "")!!, prefs.getString("puri", "")!!, 0x0002, f.readBytes(), 60000, if (duplex == 1) "two-sided-long-edge" else if (duplex == 2) "two-sided-short-edge" else "one-sided")
                     if (code in 0..0xFF) null else "IPP status 0x" + code.toString(16)
                 }
-            } catch (e: Exception) { e.message ?: e.toString() }
+            } catch (e: Throwable) { e.message ?: e.toString() }
             withContext(Dispatchers.Main) {
                 if (err == null) toast("Sent to printer ✓")
                 else AlertDialog.Builder(this@MainActivity).setTitle("Print failed")
@@ -343,11 +344,13 @@ class MainActivity : AppCompatActivity() {
             val p = r.openPage(n)
             val wPx = (p.width / 72f * dpi).toInt()
             val hPx = (p.height / 72f * dpi).toInt()
+            toast("Preparing page " + (n + 1) + " of " + r.pageCount)
             val code = if (p.height > 950) "3" else if (p.height > 815) "26" else "2"   // legal / A4 / letter
             val w = wPx - 2 * m
             val h = hPx - 2 * m
             val bpr = (w + 7) / 8
-            out.write((E + "&l" + code + "A" + E + "*p0x0Y" + E + "*t" + dpi + "R" + E + "*r" + w + "S" + E + "*r1A").toByteArray(iso))
+            val pg = ByteArrayOutputStream(bpr * h + 256)   // whole page is prepared first, then sent in one go
+            pg.write((E + "&l" + code + "A" + E + "*p0x0Y" + E + "*t" + dpi + "R" + E + "*r" + w + "S" + E + "*r1A").toByteArray(iso))
             val px = IntArray(w)
             val row = ByteArray(bpr)
             var e0 = IntArray(w + 2)
@@ -381,13 +384,15 @@ class MainActivity : AppCompatActivity() {
                     }
                     val t = e0; e0 = e1; e1 = t
                     java.util.Arrays.fill(e1, 0)
-                    out.write(hdr); out.write(row)
+                    pg.write(hdr); pg.write(row)
                 }
                 done += rows
             }
             band.recycle()
             p.close()
-            out.write((E + "*rC" + "\u000c").toByteArray(iso))
+            pg.write((E + "*rC" + "\u000c").toByteArray(iso))
+            out.write(pg.toByteArray())
+            out.flush()
         }
         r.close(); pfd.close()
         out.write((E + "E").toByteArray(iso))
