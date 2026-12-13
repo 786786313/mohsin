@@ -17,7 +17,7 @@ svg{width:22px;height:22px;flex:none}
 h1{font-size:26px;font-weight:700}
 .sub{color:var(--mut);font-size:14px;margin:4px 0 22px}
 .act{display:flex;align-items:center;gap:16px;width:100%;border-radius:18px;padding:22px 18px;color:#fff;text-align:left;margin-bottom:14px}
-.act.s{background:var(--ac)}.act.i{background:var(--gr)}
+.act.s{background:var(--ac)}.act.i{background:var(--gr)}.act.o{background:var(--card);color:var(--fg);border:1.5px solid var(--line);padding:16px 18px}.act.o .ic{background:var(--bg)}
 .act .ic{width:56px;height:56px;border-radius:14px;background:rgba(255,255,255,.2);display:grid;place-items:center}
 .act .ic svg{width:30px;height:30px}
 .act b{display:block;font-size:20px}.act small{font-size:13px;opacity:.92}
@@ -58,9 +58,9 @@ nav button.on{color:var(--ac);font-weight:700}
 .tb .info{flex:1;color:#aab6c5;font-size:12px;text-align:center}
 .pages{padding:12px 0 30px;display:flex;flex-direction:column;align-items:center;gap:12px}
 .page{background:#fff;position:relative;flex:none;box-shadow:0 2px 8px rgba(0,0,0,.4);overflow:hidden}
-.page>img{width:100%;height:100%;display:block}
+.page>img{width:100%;height:100%;display:block;object-fit:contain}
 .card{position:absolute;width:101mm;height:63mm;border:.2mm solid #000}
-.card img{width:100%;height:100%;display:block}
+.card img{width:100%;height:100%;display:block;object-fit:contain}
 @media print{
  body>*:not(#viewer){display:none!important}
  body{background:#fff;padding:0}
@@ -79,6 +79,7 @@ nav button.on{color:var(--ac);font-weight:700}
   <p class="sub">Pick your photos. The app does the rest.</p>
   <button class="act s" id="b-scan"><span class="ic" data-i="scan"></span><span><b>Scan &amp; PDF</b><small>Auto-crop, straighten and clean up, then save as PDF</small></span></button>
   <button class="act i" id="b-id"><span class="ic" data-i="id"></span><span><b>ID Card &amp; Print</b><small>Front and back, 8 cards per A4 page. Prints first, then saves a PDF</small></span></button>
+  <button class="act o" id="b-imp" style="display:none"><span class="ic" data-i="share"></span><span><b>Import PDF / photos</b><small>Already scanned (for example in CamScanner)? Print or save it here, untouched</small></span></button>
   <div class="chips" id="chips"></div>
  </section>
  <section class="pg" id="p-saved">
@@ -88,6 +89,7 @@ nav button.on{color:var(--ac);font-weight:700}
  </section>
  <section class="pg" id="p-set">
   <h1>Print Settings</h1><p class="sub">Changes are saved automatically.</p>
+  <div class="set" id="engset"><label>Scanner</label><div class="seg" data-k="engine" data-o="google:Google scanner|auto:Built-in auto"></div><p class="hint">Google scanner: sharp edge detection, drag the corners yourself, cleaning filters. Built-in: fully automatic.</p></div>
   <div class="set"><label>Paper size (scans)</label><div class="seg" data-k="paper" data-o="A4:A4|Legal:Legal"></div></div>
   <div class="set"><label>Print quality</label><div class="seg" data-k="quality" data-o="high:High|std:Standard"></div></div>
   <div class="set"><label>Double-sided (duplex)</label><div class="seg" data-k="duplex" data-o="off:Off|long:Long edge|short:Short edge"></div><p class="hint">Needs a duplex unit in the printer.</p></div>
@@ -126,7 +128,7 @@ const icons=()=>document.querySelectorAll('[data-i]').forEach(e=>e.innerHTML=svg
 /* ---- layout & paper ---- */
 const CW=98.5,CH=62,X1=5.5,X2=106,Y0=21.5,GAP=64; /* A4: 2 columns x 4 rows, 2mm gaps */
 const PAPER={A4:[210,297,1654,2339],Legal:[215.9,355.6,1700,2800]};
-let S={paper:'A4',quality:'high',color:'bw',copies:1,range:'',auto:'on',duplex:'off'};
+let S={paper:'A4',quality:'high',color:'bw',copies:1,range:'',auto:'on',duplex:'off',engine:'google'};
 try{Object.assign(S,JSON.parse((AB.getSettings?AB.getSettings():localStorage.getItem('ss'))||'{}'))}catch(e){}
 S.color='bw';
 const save=()=>{try{AB.setSettings?AB.setSettings(JSON.stringify(S)):localStorage.setItem('ss',JSON.stringify(S))}catch(e){}chips()};
@@ -293,6 +295,17 @@ function enhanceCard(c){ /* "Magic" look: even light, light background (saves to
  lutApply(d,n,lut);sharpen(d,W,H,.9);cx.putImageData(id,0,0)}
 
 /* ---- flows ---- */
+const imgDims=u=>new Promise(r=>{const i=new Image();i.onload=()=>r([i.width,i.height]);i.onerror=()=>r([1,1]);i.src=u});
+function fitIn(iw,ih,bx,by,bw,bh){const k=Math.min(bw/iw,bh/ih),w=iw*k,h=ih*k;return{x:bx+(bw-w)/2,y:by+(bh-h)/2,w,h}}
+async function finish(rec){
+ if(rec.type==='id'&&S.auto==='on'&&AB.printPdf){try{await printRec(rec)}catch(e){busy();alert('Print error: '+e.message)}}
+ await dbPut(rec);if(AB.msg)AB.msg(rec.type==='id'?'Saved to the CNIC list':'Saved to the A4 PDF list');setLT(rec.type);busy();openViewer(rec)}
+async function doReady(kind,list){ /* images that are already cropped and cleaned (Google scanner, CamScanner, PDF import) */
+ try{busy('Creating PDF…');await sleep();
+  if(kind==='id'){if(list.length<2){busy();alert('Please scan both the front and the back of the card.');return}
+   await finish({...stamp('CNIC'),type:'id',front:list[0],back:list[1]})}
+  else await finish({...stamp('Scan'),type:'scan',paper:S.paper,pages:list})
+ }catch(e){busy();alert('Error: '+e.message)}}
 const stamp=p=>{const n=new Date();return{id:n.getTime(),name:p+'_'+n.toISOString().slice(0,10)+'_'+n.getHours()+n.getMinutes(),date:n.toLocaleString()}};
 async function prep(f,max){const img=await loadImg(f),k=Math.min(1,max/Math.max(img.width,img.height)),src=cv(Math.round(img.width*k),Math.round(img.height*k));src.getContext('2d').drawImage(img,0,0,src.width,src.height);return src}
 async function doScan(files){
@@ -302,7 +315,7 @@ async function doScan(files){
    busy(t+'finding edges…');await sleep();const q=findQuad(src,'doc');
    busy(t+'straightening…');await sleep();const out=warp(src,q,W,H);
    busy(t+'enhancing…');await sleep();enhanceDoc(out);pages.push(out.toDataURL('image/jpeg',.92))}
-  const rec={...stamp('Scan'),type:'scan',paper:S.paper,pages};await dbPut(rec);if(AB.msg)AB.msg('Saved to the A4 PDF list');setLT('scan');busy();openViewer(rec)
+  await finish({...stamp('Scan'),type:'scan',paper:S.paper,pages})
  }catch(e){busy();alert('Error: '+e.message)}}
 async function cardImg(f,t){busy(t+'finding the card…');await sleep();const src=await prep(f,2400),q=findQuad(src,'card');
  busy(t+'straightening…');await sleep();const out=warp(src,q,1200,756);
@@ -311,7 +324,7 @@ async function doId(files){
  if(files.length<2){alert('Please select both the front and back photos.');return}
  try{const f=await cardImg(files[0],'Front: '),b=await cardImg(files[1],'Back: ');
   busy('Creating PDF…');await sleep();
-  const rec={...stamp('CNIC'),type:'id',front:f,back:b};if(S.auto==='on'&&AB.printPdf){try{await printRec(rec)}catch(e){busy();alert('Print error: '+e.message)}}await dbPut(rec);if(AB.msg)AB.msg('Saved to the CNIC list');setLT('id');busy();openViewer(rec)
+  await finish({...stamp('CNIC'),type:'id',front:f,back:b})
  }catch(e){busy();alert('Error: '+e.message)}}
 
 /* ---- output with print settings ---- */
@@ -326,9 +339,10 @@ function pickRange(n){
 async function buildPdf(r,copies,ranged){
  const[pw,ph]=size(r);let base=[];
  if(r.type==='id'){const f=await tone(r.front),b=await tone(r.back),ims=[],rects=[];
-  for(let i=0;i<4;i++){const y=Y0+i*GAP;ims.push({d:f,x:X1,y,w:CW,h:CH},{d:b,x:X2,y,w:CW,h:CH});rects.push([X1,y,CW,CH],[X2,y,CW,CH])}
+  const fd=await imgDims(f),bd=await imgDims(b);
+  for(let i=0;i<4;i++){const y=Y0+i*GAP;ims.push({d:f,...fitIn(fd[0],fd[1],X1,y,CW,CH)},{d:b,...fitIn(bd[0],bd[1],X2,y,CW,CH)});rects.push([X1,y,CW,CH],[X2,y,CW,CH])}
   base=[{ims,rects},{ims,rects}]}
- else{for(const p of r.pages)base.push({ims:[{d:await tone(p),x:0,y:0,w:pw,h:ph}]})}
+ else{for(const p of r.pages){const t=await tone(p),dm=await imgDims(t);base.push({ims:[{d:t,...fitIn(dm[0],dm[1],0,0,pw,ph)}]})}}
  const idx=ranged?pickRange(base.length):base.map((_,i)=>i+1),pages=[];
  for(let c=0;c<copies;c++)idx.forEach(i=>pages.push(base[i-1]));
  return pdfFrom(pw,ph,pages)}
@@ -411,9 +425,14 @@ function segs(){document.querySelectorAll('.seg[data-k]').forEach(s=>{const k=s.
   b.className=S[k]===v?'on':'';b.onclick=()=>{S[k]=v;save();segs()};s.appendChild(b)})})}
 const cnt=d=>{S.copies=Math.max(1,Math.min(99,S.copies+d));$('cn').textContent=S.copies;save()};
 $('cm').onclick=()=>cnt(-1);$('cp').onclick=()=>cnt(1);
-$('b-scan').onclick=()=>AB.pickImages?AB.pickImages('scan'):$('in-scan').click();$('b-id').onclick=()=>AB.pickImages?AB.pickImages('id'):$('in-id').click();
+const useG=()=>AB.scanDocs&&S.engine==='google';
+const start=k=>useG()?AB.scanDocs(k):AB.pickImages?AB.pickImages(k):$(k==='id'?'in-id':'in-scan').click();
+$('b-scan').onclick=()=>start('scan');$('b-id').onclick=()=>start('id');
+if(AB.importFiles){$('b-imp').style.display='flex';$('b-imp').onclick=()=>AB.importFiles()}
+if(!AB.scanDocs)$('engset').style.display='none';
+window.onScanFailed=k=>{if(AB.msg)AB.msg('Google scanner is not available, using the built-in one');AB.pickImages&&AB.pickImages(k)};
 let NI=[];
-window.onNativeImage=(kind,i,total,url)=>{if(i===0)NI=[];NI.push(url);busy('Loading photos '+(i+1)+'/'+total+'…');if(NI.length===total){const l=NI;NI=[];busy();kind==='id'?doId(l):doScan(l)}};
+window.onNativeImage=(kind,i,total,url,ready)=>{if(i===0)NI=[];NI.push(url);busy('Loading '+(i+1)+'/'+total+'…');if(NI.length===total){const l=NI;NI=[];busy();ready?doReady(kind,l):kind==='id'?doId(l):doScan(l)}};
 $('in-scan').onchange=e=>{const f=[...e.target.files];e.target.value='';if(f.length)doScan(f)};
 $('in-id').onchange=e=>{const f=[...e.target.files];e.target.value='';if(f.length)doId(f)};
 $('v-back').onclick=closeViewer;$('v-print').onclick=doPrint;$('v-share').onclick=()=>cur&&sharePdf(cur);
