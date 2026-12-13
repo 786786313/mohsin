@@ -206,15 +206,15 @@ function scoreQuad(q,area,w,h,kind){const n=w*h;
  const dev=Math.max(Math.abs(90-ang(bl,tl,tr)),Math.abs(90-ang(tl,tr,br)),Math.abs(90-ang(tr,br,bl)),Math.abs(90-ang(br,bl,tl)));
  const angS=Math.max(0,1-dev/45),wA=(top+bot)/2,hA=(lf+rt)/2,r=Math.max(wA,hA)/Math.min(wA,hA);
  const f=t=>Math.exp(-Math.abs(Math.log(r/t))*2.5);
- const asp=kind==='card'?Math.exp(-Math.abs(Math.log(r/1.585))*3):Math.max(f(1.414),f(1.647),f(1.294));
+ const asp=kind==='card'?Math.exp(-Math.abs(Math.log(r/1.585))*3):Math.pow(Math.max(f(1.414),f(1.647),f(1.294)),.5);
  const qa=polyArea(q),fill=Math.min(1,area/qa),fillS=Math.max(0,Math.min(1,(fill-0.7)/0.25)),af=qa/n;
  if(af>0.97)return 0;
  const edge=q.filter(p=>p[0]<3||p[1]<3||p[0]>w-4||p[1]>h-4).length;
- return fillS*angS*sym*sym*asp*Math.min(1,af/(kind==='card'?0.12:0.35))*[1,.8,.5,.3,.2][edge]}
-function refineQuad(q,pts){
- const L=Math.min(dist(q[0],q[1]),dist(q[1],q[2])),tol=Math.max(2.5,L*.03),ls=[];
+ return fillS*angS*sym*sym*asp*Math.min(1,af/(kind==='card'?0.12:0.35))*[1,.92,.8,.65,.5][edge]}
+function refineQuad(q,pts,tf){
+ const L=Math.min(dist(q[0],q[1]),dist(q[1],q[2])),tol=Math.max(2,L*tf),ls=[];
  for(let k=0;k<4;k++){const A=q[k],B=q[(k+1)%4],dx=B[0]-A[0],dy=B[1]-A[1],len=Math.hypot(dx,dy)||1,ux=dx/len,uy=dy/len,sel=[];
-  for(const p of pts){const rx=p[0]-A[0],ry=p[1]-A[1],t=(rx*ux+ry*uy)/len;if(t>.12&&t<.88&&Math.abs(rx*uy-ry*ux)<tol)sel.push(p)}
+  for(const p of pts){const rx=p[0]-A[0],ry=p[1]-A[1],t=(rx*ux+ry*uy)/len;if(t>.15&&t<.85&&Math.abs(rx*uy-ry*ux)<tol)sel.push(p)}
   if(sel.length<8)return q;
   let mx=0,my=0;sel.forEach(p=>{mx+=p[0];my+=p[1]});mx/=sel.length;my/=sel.length;
   let sxx=0,sxy=0,syy=0;sel.forEach(p=>{const x=p[0]-mx,y=p[1]-my;sxx+=x*x;sxy+=x*y;syy+=y*y});
@@ -232,16 +232,19 @@ function findQuad(src,kind){
  const med=bs.map(a=>{a.sort((p,q)=>p-q);return a[a.length>>1]}),dd=new Float32Array(n),dh=new Array(256).fill(0);
  for(let i=0;i<n;i++){const v=Math.abs(d[i*4]-med[0])+Math.abs(d[i*4+1]-med[1])+Math.abs(d[i*4+2]-med[2]);dd[i]=v;dh[Math.min(255,v/3|0)]++}
  const ddb=boxBlur(dd,w,h,1),th2=otsuHist(dh,n)*3,A=new Uint8Array(n),B=new Uint8Array(n),C=new Uint8Array(n);
- for(let i=0;i<n;i++){A[i]=gb[i]>th?1:0;B[i]=gb[i]<th?1:0;C[i]=ddb[i]>th2?1:0}
+ for(let i=0;i<n;i++){const r=d[i*4],g2=d[i*4+1],b2=d[i*4+2],mx=Math.max(r,g2,b2),mn=Math.min(r,g2,b2),skin=r>95&&g2>40&&b2>20&&mx-mn>15&&r-g2>15&&r>b2;
+  A[i]=!skin&&gb[i]>th?1:0;B[i]=!skin&&gb[i]<th?1:0;C[i]=!skin&&ddb[i]>th2?1:0}
  const sols=[solidify(A,w,h),solidify(B,w,h),solidify(C,w,h)];
  const gm=new Float32Array(n);
  for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){const i=y*w+x,gx=gb[i-w+1]+2*gb[i+1]+gb[i+w+1]-gb[i-w-1]-2*gb[i-1]-gb[i+w-1],gy=gb[i+w-1]+2*gb[i+w]+gb[i+w+1]-gb[i-w-1]-2*gb[i-w]-gb[i-w+1];gm[i]=Math.hypot(gx,gy)}
  for(const t of[10,20,40]){const E=new Uint8Array(n);for(let i=0;i<n;i++)E[i]=gm[i]>t?1:0;sols.push(morph(solidify(morph(E,w,h,2,true),w,h),w,h,2,false))}
- let best=null;
+ let best=null;const all=[];
  for(const sm of sols)for(const cp of comps(sm,w,h)){const H=hullOf(cp.pts);if(H.length<4)continue;
-  const q=orderQuad(approxQuad(H)),sc=scoreQuad(q,cp.area,w,h,kind);if(!best||sc>best.sc)best={q,sc,pts:cp.pts}}
+  const q=orderQuad(approxQuad(H)),sc=scoreQuad(q,cp.area,w,h,kind);const cand={q,sc,pts:cp.pts,area:polyArea(q)};all.push(cand);if(!best||sc>best.sc)best=cand}
+ if(best){const b0=best,cx0=b0.q.reduce((a,p)=>a+p[0],0)/4,cy0=b0.q.reduce((a,p)=>a+p[1],0)/4,inside=(P,x,y)=>{let c=false;for(let i=0,j=3;i<4;j=i++){if((P[i][1]>y)!==(P[j][1]>y)&&x<(P[j][0]-P[i][0])*(y-P[i][1])/(P[j][1]-P[i][1])+P[i][0])c=!c}return c};
+  for(const c of all)if(c.area>b0.area*1.08&&c.sc>=b0.sc*.9&&inside(c.q,cx0,cy0)&&c.area>(best===b0?0:best.area))best=c}
  if(!best||best.sc<0.12)return[[0,0],[src.width,0],[src.width,src.height],[0,src.height]];
- const fs=1/s,bq=refineQuad(best.q,best.pts),cx=bq.reduce((a,p)=>a+p[0],0)/4,cy=bq.reduce((a,p)=>a+p[1],0)/4;
+ const fs=1/s,bq=[.06,.03,.015].reduce((qq,t)=>refineQuad(qq,best.pts,t),best.q),cx=bq.reduce((a,p)=>a+p[0],0)/4,cy=bq.reduce((a,p)=>a+p[1],0)/4;
  return bq.map(p=>{const dx=cx-p[0],dy=cy-p[1],l=Math.hypot(dx,dy)||1,k=(kind==='doc'?5:1.2)/l;return[(p[0]+dx*k)*fs,(p[1]+dy*k)*fs]})}
 function homog(dst,sp){
  const A=[],b=[];
@@ -269,19 +272,25 @@ function gridMap(d,W,H,B,mode){const gw=Math.ceil(W/B),gh=Math.ceil(H/B),a=new F
  return{g:boxBlur(boxBlur(a,gw,gh,1),gw,gh,1),gw,gh}}
 function gridAt(G,B,x,y){const fx=Math.max(0,Math.min(G.gw-1,(x+.5)/B-.5)),fy=Math.max(0,Math.min(G.gh-1,(y+.5)/B-.5)),x0=fx|0,y0=fy|0,x1=Math.min(G.gw-1,x0+1),y1=Math.min(G.gh-1,y0+1),ax=fx-x0,ay=fy-y0,g=G.g,w=G.gw;
  return(g[y0*w+x0]*(1-ax)+g[y0*w+x1]*ax)*(1-ay)+(g[y1*w+x0]*(1-ax)+g[y1*w+x1]*ax)*ay}
-function enhanceDoc(c){ /* removes shadows and uneven light, whitens paper, darkens text, sharpens */
+function lutApply(d,n,lut){for(let i=0;i<n*4;i+=4){d[i]=lut[d[i]];d[i+1]=lut[d[i+1]];d[i+2]=lut[d[i+2]]}}
+function enhanceDoc(c){ /* "Magic" look: no shadows, pure white paper, crisp dark text, light on toner */
  const W=c.width,H=c.height,cx=c.getContext('2d'),id=cx.getImageData(0,0,W,H),d=id.data,n=W*H,B=24,G=gridMap(d,W,H,B,'max');
  for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=(y*W+x)*4,k=255/Math.max(70,gridAt(G,B,x,y));for(let j=0;j<3;j++){const v=d[i+j]*k;d[i+j]=v>255?255:v}}
- const lo=Math.min(pct(d,n,.004),110),hi=238,sc=255/(hi-lo);
- for(let i=0;i<n*4;i+=4)for(let j=0;j<3;j++){const v=(d[i+j]-lo)*sc;d[i+j]=v<0?0:v>255?255:v}
- sharpen(d,W,H,.7);cx.putImageData(id,0,0)}
-function enhanceCard(c){ /* evens out lighting, stretches contrast, sharpens small text */
+ const lo=Math.min(pct(d,n,.004),110),hi=225,lut=new Uint8Array(256);
+ for(let v=0;v<256;v++){let t=(v-lo)/(hi-lo);t=t<0?0:t>1?1:t;lut[v]=Math.round(255*(.35*t+.65*t*t*(3-2*t)))}
+ lutApply(d,n,lut);sharpen(d,W,H,.8);cx.putImageData(id,0,0)}
+function enhanceCard(c){ /* "Magic" look: even light, light background (saves toner), dark crisp text */
  const W=c.width,H=c.height,cx=c.getContext('2d'),id=cx.getImageData(0,0,W,H),d=id.data,n=W*H,B=150,G=gridMap(d,W,H,B,'mean');
  let mean=0;for(let i=0;i<G.g.length;i++)mean+=G.g[i];mean/=G.g.length;
  for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=(y*W+x)*4;let k=mean/Math.max(40,gridAt(G,B,x,y));k=k<.85?.85:k>1.25?1.25:k;for(let j=0;j<3;j++){const v=d[i+j]*k;d[i+j]=v>255?255:v}}
- const lo=pct(d,n,.005),hi=pct(d,n,.995),sc=Math.min(1.35,255/Math.max(120,hi-lo));
- for(let i=0;i<n*4;i+=4)for(let j=0;j<3;j++){const v=(d[i+j]-lo)*sc;d[i+j]=v<0?0:v>255?255:v}
- sharpen(d,W,H,.9);cx.putImageData(id,0,0)}
+ /* lift only the card's own background colour, so photo and text keep their tones */
+ const sm=[[],[],[]];for(let i=0;i<n;i+=9)for(let j=0;j<3;j++)sm[j].push(d[i*4+j]);
+ const bc=sm.map(a=>{a.sort((p,q)=>p-q);return a[a.length>>1]}),bl=Math.max(60,bc[0]*.299+bc[1]*.587+bc[2]*.114),gain=Math.min(2.2,228/bl);
+ for(let i=0;i<n*4;i+=4){const dd=(Math.abs(d[i]-bc[0])+Math.abs(d[i+1]-bc[1])+Math.abs(d[i+2]-bc[2]))/3,w=Math.exp(-(dd*dd)/2025);
+  for(let j=0;j<3;j++){const o=d[i+j],v=o+(o*gain-o)*w;d[i+j]=v>255?255:v}}
+ const lo=Math.min(pct(d,n,.005),90),lut=new Uint8Array(256);
+ for(let v=0;v<256;v++){let t=(v-lo)/(250-lo);t=t<0?0:t>1?1:t;lut[v]=Math.round(255*Math.pow(t,1.15))}
+ lutApply(d,n,lut);sharpen(d,W,H,.9);cx.putImageData(id,0,0)}
 
 /* ---- flows ---- */
 const stamp=p=>{const n=new Date();return{id:n.getTime(),name:p+'_'+n.toISOString().slice(0,10)+'_'+n.getHours()+n.getMinutes(),date:n.toLocaleString()}};
@@ -307,7 +316,7 @@ async function doId(files){
 
 /* ---- output with print settings ---- */
 const tone=src=>new Promise(ok=>{const i=new Image();i.onload=()=>{const k=S.quality==='std'?.7:1,c=cv(Math.round(i.width*k),Math.round(i.height*k)),x=c.getContext('2d');x.drawImage(i,0,0,c.width,c.height);
- if(S.color==='bw'){const id=x.getImageData(0,0,c.width,c.height),d=id.data;for(let j=0;j<d.length;j+=4)d[j]=d[j+1]=d[j+2]=d[j]*.299+d[j+1]*.587+d[j+2]*.114;x.putImageData(id,0,0)}
+ if(S.color==='bw'){const id=x.getImageData(0,0,c.width,c.height),d=id.data;for(let j=0;j<d.length;j+=4)d[j]=d[j+1]=d[j+2]=255*Math.pow((d[j]*.299+d[j+1]*.587+d[j+2]*.114)/255,.85);x.putImageData(id,0,0)}
  ok(c.toDataURL('image/jpeg',S.quality==='std'?.7:.92))};i.src=src});
 const size=r=>r.type==='id'?[210,297]:PAPER[r.paper];
 function pickRange(n){
