@@ -37,7 +37,11 @@ import android.webkit.WebView
 import android.widget.EditText
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
+import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import com.google.mlkit.vision.documentscanner.GmsDocumentScannerOptions
+import com.google.mlkit.vision.documentscanner.GmsDocumentScanning
+import com.google.mlkit.vision.documentscanner.GmsDocumentScanningResult
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
@@ -65,6 +69,30 @@ class MainActivity : AppCompatActivity() {
     private val recDir by lazy { File(filesDir, "recs").also { it.mkdirs() } }
 
     private var pickKind = "scan"
+    private var scanKind = "scan"
+    private var pendingShare: List<Uri>? = null
+
+    // Google's document scanner: finds the page, straightens it, cleans it (all on the phone)
+    private val scanLauncher = registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { res ->
+        val pages = GmsDocumentScanningResult.fromActivityResultIntent(res.data)?.pages
+        if (res.resultCode == android.app.Activity.RESULT_OK && pages != null && pages.isNotEmpty()) {
+            toast("Loading " + pages.size + " page(s)…")
+            sendImages(scanKind, pages.map { it.imageUri }, true)
+        }
+    }
+
+    // Import files that were already scanned elsewhere (CamScanner, etc.)
+    private val importPicker = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
+        val d = r.data
+        if (r.resultCode == android.app.Activity.RESULT_OK && d != null) {
+            val uris = ArrayList<Uri>()
+            val cd = d.clipData
+            if (cd != null) { for (i in 0 until cd.itemCount) uris.add(cd.getItemAt(i).uri) }
+            else { d.data?.let { uris.add(it) } }
+            if (uris.isEmpty()) toast("No file selected")
+            else { toast("Loading " + uris.size + " file(s)…"); sendImages("scan", uris, true) }
+        }
+    }
     private val imgPicker = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
         val d = r.data
         if (r.resultCode == android.app.Activity.RESULT_OK && d != null) {
@@ -73,7 +101,7 @@ class MainActivity : AppCompatActivity() {
             if (cd != null) { for (i in 0 until cd.itemCount) uris.add(cd.getItemAt(i).uri) }
             else { d.data?.let { uris.add(it) } }
             if (uris.isEmpty()) toast("No photo selected")
-            else { toast("Loading " + uris.size + " photo(s)…"); sendImages(pickKind, uris) }
+            else { toast("Loading " + uris.size + " photo(s)…"); sendImages(pickKind, uris, false) }
         }
     }
 
@@ -121,6 +149,10 @@ class MainActivity : AppCompatActivity() {
                 }
                 return null
             }
+            override fun onPageFinished(view: WebView, url: String) {
+                val l = pendingShare
+                if (l != null) { pendingShare = null; sendImages("scan", l, true) }
+            }
             @android.annotation.TargetApi(26)
             override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
                 toast("The page ran out of memory and restarted")
@@ -128,6 +160,7 @@ class MainActivity : AppCompatActivity() {
                 return true
             }
         }
+        pendingShare = shareUris(intent)
         web.loadUrl("https://scanprint.local/index.html")
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
@@ -139,6 +172,27 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onResume() { super.onResume(); pushInfo() }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        val l = shareUris(intent)
+        if (l != null) { toast("Loading " + l.size + " shared file(s)…"); sendImages("scan", l, true) }
+    }
+
+    // Files shared to this app from CamScanner, Gallery, Files, ...
+    @Suppress("DEPRECATION")
+    private fun shareUris(i: Intent?): List<Uri>? {
+        if (i == null) return null
+        val out = ArrayList<Uri>()
+        if (i.action == Intent.ACTION_SEND) {
+            val u = if (Build.VERSION.SDK_INT >= 33) i.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java) else i.getParcelableExtra<Uri>(Intent.EXTRA_STREAM)
+            if (u != null) out.add(u)
+        } else if (i.action == Intent.ACTION_SEND_MULTIPLE) {
+            val l = if (Build.VERSION.SDK_INT >= 33) i.getParcelableArrayListExtra(Intent.EXTRA_STREAM, Uri::class.java) else i.getParcelableArrayListExtra<Uri>(Intent.EXTRA_STREAM)
+            if (l != null) out.addAll(l)
+        }
+        return if (out.isEmpty()) null else out
+    }
 
     private fun infoText(): String {
         val ip = prefs.getString("ip", "") ?: ""
@@ -159,6 +213,33 @@ class MainActivity : AppCompatActivity() {
     inner class Bridge {
         @JavascriptInterface fun printerInfo(): String = infoText()
         @JavascriptInterface fun msg(s: String) { toast(s) }
+        @JavascriptInterface fun scanDocs(kind: String) {
+            runOnUiThread {
+                scanKind = kind
+                val opts = GmsDocumentScannerOptions.Builder()
+                    .setGalleryImportAllowed(true)
+                    .setPageLimit(if (kind == "id") 2 else 30)
+                    .setResultFormats(GmsDocumentScannerOptions.RESULT_FORMAT_JPEG)
+                    .setScannerMode(GmsDocumentScannerOptions.SCANNER_MODE_FULL)
+                    .build()
+                GmsDocumentScanning.getClient(opts).getStartScanIntent(this@MainActivity)
+                    .addOnSuccessListener { scanLauncher.launch(IntentSenderRequest.Builder(it).build()) }
+                    .addOnFailureListener {
+                        toast("Google scanner unavailable: " + it.message)
+                        web.evaluateJavascript("window.onScanFailed&&onScanFailed(" + JSONObject.quote(kind) + ")", null)
+                    }
+            }
+        }
+        @JavascriptInterface fun importFiles() {
+            runOnUiThread {
+                importPicker.launch(Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                    type = "*/*"
+                    putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("application/pdf", "image/*"))
+                    putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+                    addCategory(Intent.CATEGORY_OPENABLE)
+                })
+            }
+        }
         @JavascriptInterface fun pickImages(kind: String) {
             runOnUiThread {
                 pickKind = kind
@@ -211,18 +292,51 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    // Decodes the chosen photos here (fixes rotation, limits size) and hands them to the page
-    private fun sendImages(kind: String, uris: List<Uri>) {
+    // Decodes the chosen photos / PDF pages here (fixes rotation, limits size) and hands them to the page
+    private fun sendImages(kind: String, uris: List<Uri>, ready: Boolean) {
         lifecycleScope.launch(Dispatchers.IO) {
             try {
-                for ((i, u) in uris.withIndex()) {
-                    val url = loadScaled(u, 2400)
-                    withContext(Dispatchers.Main) {
-                        web.evaluateJavascript("window.onNativeImage(" + JSONObject.quote(kind) + "," + i + "," + uris.size + "," + JSONObject.quote(url) + ")", null)
+                val jobs = ArrayList<() -> String>()
+                for (u in uris) {
+                    val t = contentResolver.getType(u) ?: ""
+                    if (t.contains("pdf")) {
+                        val n = pdfPageCount(u)
+                        for (p in 0 until n) jobs.add { renderPdfPage(u, p) }
+                    } else {
+                        jobs.add { loadScaled(u, 2400) }
                     }
                 }
-            } catch (e: Throwable) { toast("Photo error: " + (e.message ?: e.toString())) }
+                for ((i, job) in jobs.withIndex()) {
+                    val url = job()
+                    withContext(Dispatchers.Main) {
+                        web.evaluateJavascript("window.onNativeImage(" + JSONObject.quote(kind) + "," + i + "," + jobs.size + "," + JSONObject.quote(url) + "," + ready + ")", null)
+                    }
+                }
+            } catch (e: Throwable) { toast("File error: " + (e.message ?: e.toString())) }
         }
+    }
+
+    private fun pdfPageCount(u: Uri): Int {
+        val pfd = contentResolver.openFileDescriptor(u, "r")!!
+        val r = PdfRenderer(pfd)
+        try { return r.pageCount } finally { r.close(); pfd.close() }
+    }
+
+    private fun renderPdfPage(u: Uri, idx: Int): String {
+        val pfd = contentResolver.openFileDescriptor(u, "r")!!
+        val r = PdfRenderer(pfd)
+        try {
+            val p = r.openPage(idx)
+            val sc = 1654f / p.width
+            val bmp = Bitmap.createBitmap(1654, maxOf(1, (p.height * sc).toInt()), Bitmap.Config.ARGB_8888)
+            bmp.eraseColor(-1)
+            p.render(bmp, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+            p.close()
+            val bo = ByteArrayOutputStream()
+            bmp.compress(Bitmap.CompressFormat.JPEG, 90, bo)
+            bmp.recycle()
+            return "data:image/jpeg;base64," + Base64.encodeToString(bo.toByteArray(), Base64.NO_WRAP)
+        } finally { r.close(); pfd.close() }
     }
 
     private fun loadScaled(u: Uri, maxDim: Int): String {
