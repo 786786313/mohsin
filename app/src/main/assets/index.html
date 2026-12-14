@@ -94,7 +94,8 @@ nav button.on{color:var(--ac);font-weight:700}
   <div class="set"><label>Print quality</label><div class="seg" data-k="quality" data-o="high:High|std:Standard"></div></div>
   <div class="set"><label>Original image</label><div class="seg" data-k="imgmode" data-o="text:Text|mixed:Text + Photo|photo:Photo"></div><p class="hint">Text: crisp black and white. Text + Photo: balanced. Photo: keeps soft tones.</p></div>
   <div class="set"><label>Density: lighter or darker</label><div class="step"><button id="dm">−</button><output id="dn">0</output><button id="dp">+</button></div><p class="hint" id="dh"></p></div>
-  <div class="set"><label>Double-sided (duplex)</label><div class="seg" data-k="duplex" data-o="off:Off|long:Long edge|short:Short edge|manual:Manual"></div><p class="hint">Long / Short edge: the printer does it (needs a duplex unit). Manual: prints one side, then asks you to flip the pages and print the other side. Works on any printer. With duplex on, an ID card prints all fronts on page 1 and all backs on page 2, so both sides of one sheet match.</p></div>
+  <div class="set"><label>ID cards: double-sided</label><div class="seg" data-k="dupId" data-o="off:Off|long:Long edge|short:Short edge|manual:Manual"></div><p class="hint">Chosen automatically for ID cards (default: Long edge). All fronts go on page 1 and all backs on page 2, so both sides of one sheet match.</p></div>
+  <div class="set"><label>A4 documents: double-sided</label><div class="seg" data-k="dupDoc" data-o="off:Off|long:Long edge|short:Short edge|manual:Manual"></div><p class="hint">Chosen automatically for A4 documents (default: Off). Long / Short edge need a duplex unit in the printer. Manual prints one side, then asks you to flip the pages. Works on any printer.</p></div>
   <div class="set"><label>Print range</label><input id="rng" inputmode="text" placeholder="Empty = all pages.  Example: 1-3, 5"><p class="hint">Applies to printing only. Shared PDFs stay complete.</p></div>
   <div class="set"><label>Print ID cards right after selecting</label><div class="seg" data-k="auto" data-o="on:On|off:Off"></div></div>
   <div class="set"><label>Copies</label><div class="step"><button id="cm">−</button><output id="cn">1</output><button id="cp">+</button></div></div>
@@ -128,14 +129,15 @@ const svg=n=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-
 const icons=()=>document.querySelectorAll('[data-i]').forEach(e=>e.innerHTML=svg(e.dataset.i));
 
 /* ---- layout & paper ---- */
-const CW=98.5,CH=62,X1=5.5,X2=106,Y0=21.5,GAP=64; /* A4: 2 columns x 4 rows, 2mm gaps */
+const CW=94,CH=60,X1=6,X2=110,Y0=15,GAP=69; /* A4: 2 columns x 4 rows, 10mm / 9mm gaps: cut in the middle of the gaps */
 const PAPER={A4:[210,297,1654,2339],Legal:[215.9,355.6,1700,2800]};
-let S={paper:'A4',quality:'high',color:'bw',copies:1,range:'',auto:'on',duplex:'off',engine:'google',imgmode:'mixed',dens:0};
+let S={paper:'A4',quality:'high',color:'bw',copies:1,range:'',auto:'on',dupId:'long',dupDoc:'off',engine:'google',imgmode:'mixed',dens:0};
 try{Object.assign(S,JSON.parse((AB.getSettings?AB.getSettings():localStorage.getItem('ss'))||'{}'))}catch(e){}
 S.color='bw';
 const save=()=>{try{AB.setSettings?AB.setSettings(JSON.stringify(S)):localStorage.setItem('ss',JSON.stringify(S))}catch(e){}chips()};
+const dupOf=r=>r.type==='id'?S.dupId:S.dupDoc,dupN=v=>v==='manual'?'Manual duplex':'Duplex';
 const QN={high:'High',std:'Standard'},MN={text:'Text',mixed:'Text + Photo',photo:'Photo'},dtxt=()=>S.dens?(S.dens>0?'Darker +':'Lighter ')+S.dens:'Normal density';
-function chips(){$('chips').innerHTML=[S.paper,QN[S.quality],MN[S.imgmode],'×'+S.copies].concat(S.dens?[dtxt()]:[]).concat(S.duplex!=='off'?[S.duplex==='manual'?'Manual duplex':'Duplex']:[],S.range?['Pages '+S.range]:[]).map(t=>`<span class="chip">${t}</span>`).join('')}
+function chips(){$('chips').innerHTML=[S.paper,QN[S.quality],MN[S.imgmode],'×'+S.copies].concat(S.dens?[dtxt()]:[]).concat((S.dupId!=='off'?['ID: '+dupN(S.dupId)]:[]),(S.dupDoc!=='off'?['A4: '+dupN(S.dupDoc)]:[]),S.range?['Pages '+S.range]:[]).map(t=>`<span class="chip">${t}</span>`).join('')}
 
 /* ---- storage ---- */
 let db=null;const mem={};
@@ -351,7 +353,7 @@ async function buildPdf(r,copies,ranged,part){
    M.push({d:f,...fitIn(fd[0],fd[1],X1,y,CW,CH)},{d:b,...fitIn(bd[0],bd[1],X2,y,CW,CH)});
    FF.push({d:f,...fitIn(fd[0],fd[1],X1,y,CW,CH)},{d:f,...fitIn(fd[0],fd[1],X2,y,CW,CH)});
    BB.push({d:b,...fitIn(bd[0],bd[1],X1,y,CW,CH)},{d:b,...fitIn(bd[0],bd[1],X2,y,CW,CH)})}
-  base=S.duplex==='off'?[{ims:M,rects},{ims:M,rects}]:[{ims:FF,rects},{ims:BB,rects}]}
+  base=dupOf(r)==='off'?[{ims:M,rects},{ims:M,rects}]:[{ims:FF,rects},{ims:BB,rects}]}
  else{for(const p of r.pages){const t=await tone(p),dm=await imgDims(t);base.push({ims:[{d:t,...fitIn(dm[0],dm[1],0,0,pw,ph)}]})}}
  const idx=ranged?pickRange(base.length):base.map((_,i)=>i+1),pages=[];
  for(let c=0;c<copies;c++)idx.forEach(i=>pages.push(base[i-1]));
@@ -401,12 +403,12 @@ async function openViewer(r){
  if(r.type==='id'){const f=await tone(r.front),b=await tone(r.back);let pg='';
   const cell=(img,x,y)=>`<div class="card" style="left:${x}mm;top:${y}mm"><img src="${img}"></div>`;let pf='',pb='';
   for(let i=0;i<4;i++){const y=Y0+i*GAP;pg+=cell(f,X1,y)+cell(b,X2,y);pf+=cell(f,X1,y)+cell(f,X2,y);pb+=cell(b,X1,y)+cell(b,X2,y)}
-  if(S.duplex==='off')base.push(pg,pg);else base.push(pf,pb)}
+  if(dupOf(r)==='off')base.push(pg,pg);else base.push(pf,pb)}
  else{for(const p of r.pages)base.push(`<img src="${await tone(p)}">`)}
  const idx=pickRange(base.length);let h='';
  for(let c=0;c<S.copies;c++)idx.forEach(i=>h+=`<div class="page" style="width:${pw}mm;height:${ph}mm">${base[i-1]}</div>`);
  $('pages').innerHTML=h;$('pgs').textContent=`@page{size:${pw}mm ${ph}mm;margin:0}`;
- $('v-info').textContent=`${r.type==='id'?'A4':r.paper} · ${QN[S.quality]} · ${MN[S.imgmode]}${S.dens?' · '+dtxt():''} · ×${S.copies}`+(S.duplex!=='off'?(S.duplex==='manual'?' · Manual duplex':' · Duplex'):'')+(S.range?' · Pages '+S.range:'');
+ $('v-info').textContent=`${r.type==='id'?'A4':r.paper} · ${QN[S.quality]} · ${MN[S.imgmode]}${S.dens?' · '+dtxt():''} · ×${S.copies}`+(dupOf(r)!=='off'?' · '+dupN(dupOf(r)):'')+(S.range?' · Pages '+S.range:'');
  busy();$('viewer').classList.add('open');$('viewer').scrollTop=0;fit();renderList()}
 const closeViewer=()=>{$('viewer').classList.remove('open');$('pages').innerHTML='';cur=null};
 function fit(){if(!cur)return;const w=size(cur)[0]*3.7795,k=Math.min(1,(innerWidth-16)/w);document.querySelectorAll('.page').forEach(p=>p.style.zoom=k)}
@@ -421,8 +423,8 @@ async function printManual(r){
  busy('Sending the back sides…');await sleep();const te=await b64(e);busy();
  AB.printPdf(te,S.quality,S.color,'off')}
 async function printRec(r){
- if(S.duplex==='manual'){await printManual(r);return}
- busy('Sending to printer…');await sleep();const t=await b64(await buildPdf(r,S.copies,true));busy();AB.printPdf(t,S.quality,S.color,S.duplex)}
+ if(dupOf(r)==='manual'){await printManual(r);return}
+ busy('Sending to printer…');await sleep();const t=await b64(await buildPdf(r,S.copies,true));busy();AB.printPdf(t,S.quality,S.color,dupOf(r))}
 async function doPrint(){if(AB.printPdf){await printRec(cur);return}window.print()}
 
 /* ---- saved list ---- */
