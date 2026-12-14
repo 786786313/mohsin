@@ -541,7 +541,12 @@ class MainActivity : AppCompatActivity() {
         val r = PdfRenderer(pfd)
         val E = "\u001b"
         val m = dpi / 6                       // ~4.2 mm unprintable margin
-        out.write((E + "E" + E + "&u300D" + E + "&l" + duplex + "S").toByteArray(iso))
+        val esu = E + "%-12345X"
+        if (duplex != 0) {   // PJL tells most printers to print this job double-sided
+            out.write((esu + "@PJL\r\n@PJL SET DUPLEX=ON\r\n@PJL SET BINDING=" + (if (duplex == 1) "LONGEDGE" else "SHORTEDGE") + "\r\n@PJL ENTER LANGUAGE=PCL\r\n").toByteArray(iso))
+        }
+        out.write((E + "E" + E + "&u300D").toByteArray(iso))
+        var lastCode = ""
         for (n in 0 until r.pageCount) {
             val p = r.openPage(n)
             val wPx = (p.width / 72f * dpi).toInt()
@@ -552,7 +557,10 @@ class MainActivity : AppCompatActivity() {
             val h = hPx - 2 * m
             val bpr = (w + 7) / 8
             val pg = ByteArrayOutputStream(bpr * h + 256)   // whole page is prepared first, then sent in one go
-            pg.write((E + "&l" + code + "A" + E + "*p0x0Y" + E + "*t" + dpi + "R" + E + "*r" + w + "S" + E + "*r1A").toByteArray(iso))
+            val sizeCmd = if (code != lastCode) E + "&l" + code + "A" else ""
+            lastCode = code
+            val dupCmd = if (n == 0) E + "&l" + duplex + "S" else ""
+            pg.write((sizeCmd + dupCmd + E + "*p0x0Y" + E + "*t" + dpi + "R" + E + "*r" + w + "S" + E + "*r1A").toByteArray(iso))
             val px = IntArray(w)
             val row = ByteArray(bpr)
             var e0 = IntArray(w + 2)
@@ -598,6 +606,7 @@ class MainActivity : AppCompatActivity() {
         }
         r.close(); pfd.close()
         out.write((E + "E").toByteArray(iso))
+        if (duplex != 0) out.write((esu + "@PJL EOJ\r\n" + esu).toByteArray(iso))
         out.flush()
     }
 
