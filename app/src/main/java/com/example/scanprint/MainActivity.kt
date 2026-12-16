@@ -171,7 +171,7 @@ class MainActivity : AppCompatActivity() {
         if (prefs.getString("mode", null) == null) setup()
     }
 
-    override fun onResume() { super.onResume(); pushInfo() }
+    override fun onResume() { super.onResume(); pushInfo(); checkPrinter() }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
@@ -204,6 +204,26 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    // Tells the page whether the saved printer can be reached right now (green / red button)
+    private fun pushStatus(ok: Boolean, text: String) {
+        if (!::web.isInitialized) return
+        web.evaluateJavascript("window.setPrinterStatus&&setPrinterStatus(" + ok + "," + JSONObject.quote(text) + ")", null)
+    }
+
+    private fun checkPrinter() {
+        val mode = prefs.getString("mode", null)
+        val ip = prefs.getString("ip", "") ?: ""
+        if (mode == null) { pushStatus(false, ""); return }
+        if (mode == "system") { pushStatus(true, "Android system print"); return }
+        val port = if (mode == "raw") 9100 else {
+            try { URL(prefs.getString("url", "") ?: "").port.let { if (it > 0) it else 631 } } catch (e: Exception) { 631 }
+        }
+        lifecycleScope.launch(Dispatchers.IO) {
+            val ok = try { Socket().use { it.connect(InetSocketAddress(ip, port), 1800) }; true } catch (e: Exception) { false }
+            withContext(Dispatchers.Main) { pushStatus(ok, if (ok) ip else "$ip is not reachable") }
+        }
+    }
+
     private fun pushInfo() {
         if (!::web.isInitialized) return
         web.evaluateJavascript("window.setPrinterInfo&&setPrinterInfo(" + JSONObject.quote(infoText()) + ")", null)
@@ -212,6 +232,7 @@ class MainActivity : AppCompatActivity() {
     // JS -> Android
     inner class Bridge {
         @JavascriptInterface fun printerInfo(): String = infoText()
+        @JavascriptInterface fun checkPrinter() { runOnUiThread { this@MainActivity.checkPrinter() } }
         @JavascriptInterface fun msg(s: String) { toast(s) }
         @JavascriptInterface fun scanDocs(kind: String) {
             runOnUiThread {
@@ -389,12 +410,12 @@ class MainActivity : AppCompatActivity() {
 
     // ---------------- Printer setup (once) ----------------
     private fun setup() {
-        AlertDialog.Builder(this).setTitle("Connect printer")
+        AlertDialog.Builder(this).setTitle("Printer: " + (prefs.getString("ip", "")?.ifEmpty { "not connected" } ?: "not connected"))
             .setItems(arrayOf("🔍 Search printers on Wi-Fi", "✏️ Enter IP manually", "🖨️ Use Android system print")) { _, i ->
                 when (i) {
                     0 -> search()
                     1 -> manual()
-                    else -> { prefs.edit().putString("mode", "system").apply(); pushInfo() }
+                    else -> { prefs.edit().putString("mode", "system").apply(); pushInfo(); checkPrinter() }
                 }
             }.setNegativeButton("Cancel", null).show()
     }
@@ -470,7 +491,7 @@ class MainActivity : AppCompatActivity() {
                 prefs.edit().putString("mode", "ipp").putString("ip", ip)
                     .putString("url", ok.first).putString("puri", ok.second).apply()
                 toast("Printer connected ✓")
-                pushInfo()
+                pushInfo(); checkPrinter()
             } else {
                 val raw = withContext(Dispatchers.IO) {
                     try { Socket().use { it.connect(InetSocketAddress(ip, 9100), 2500) }; true } catch (e: Exception) { false }
@@ -478,11 +499,11 @@ class MainActivity : AppCompatActivity() {
                 val b = AlertDialog.Builder(this@MainActivity).setTitle("IPP not available")
                     .setMessage("Could not talk IPP to $ip.\n\n• Same Wi-Fi?\n• IP correct?\n\nPort 9100: " + (if (raw) "reachable" else "NOT reachable") + "\nDetails: " + probeErr)
                     .setNegativeButton("Use Android system print") { _, _ ->
-                        prefs.edit().putString("mode", "system").apply(); pushInfo()
+                        prefs.edit().putString("mode", "system").apply(); pushInfo(); checkPrinter()
                     }
                     .setNeutralButton("Retry") { _, _ -> connect(ip) }
                 if (raw) b.setPositiveButton("Use port 9100") { _, _ ->
-                    prefs.edit().putString("mode", "raw").putString("ip", ip).apply(); pushInfo()
+                    prefs.edit().putString("mode", "raw").putString("ip", ip).apply(); pushInfo(); checkPrinter()
                 }
                 b.show()
             }
