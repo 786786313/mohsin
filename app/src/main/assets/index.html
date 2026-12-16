@@ -101,6 +101,28 @@ nav button.on{color:var(--ac)}
  .pages{padding:0;gap:0;display:block}
  .page{zoom:1!important;box-shadow:none;break-after:page;page-break-after:always}
 }
+
+.vbody{padding:2px 14px 12px}
+.vbody .r{margin-top:9px}.vbody .r>label{font-size:11.5px;margin-bottom:5px}
+.vbody .seg{padding:3px}.vbody .seg button{padding:7px 4px;font-size:12.5px}
+.vbody .step{gap:10px}.vbody .step button{width:34px;height:34px;font-size:17px;border-radius:10px}
+.vbody .step output{font-size:16px;min-width:30px}
+.vbody input{padding:8px;font-size:13px;border-radius:9px}
+.vbody .hint{font-size:11px;margin-top:6px}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.btns .btn{font-size:13px;padding:11px 6px;gap:5px}.btns .btn svg{width:18px;height:18px}
+#editor{display:none;position:fixed;inset:0;background:#0b1118;z-index:25;flex-direction:column;color:#e8eef7}
+#editor.open{display:flex}
+.etop{display:flex;align-items:center;gap:8px;padding:calc(8px + env(safe-area-inset-top,0px)) 10px 8px;background:#101a26}
+.etop .btn{flex:none;padding:9px 16px}.etop .btn.o{border-color:#33445a;color:#e8eef7}
+.etop .ttl{flex:1;text-align:center;font-weight:700;font-size:14px}
+.epg{display:flex;align-items:center;justify-content:center;gap:14px;padding:6px;background:#0d1620;font-size:13px;color:#aab8cb}
+.epg button{font-size:22px;width:38px;height:30px;color:#fff;border-radius:8px}.epg button:disabled{opacity:.3}
+#estage{flex:1;position:relative;overflow:hidden;touch-action:none}
+#ec{position:absolute}
+.ebar{display:flex;gap:4px;padding:8px 8px calc(8px + env(safe-area-inset-bottom,0px));background:#101a26;justify-content:center}
+.ebar button{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11px;padding:8px 4px;border-radius:11px;color:#c4d0e0;flex:1;max-width:84px}
+.ebar button.pri{background:var(--ac);color:#fff;font-weight:700}
 </style>
 <style id="pgs"></style>
 </head>
@@ -148,14 +170,25 @@ nav button.on{color:var(--ac)}
    <button class="vsum" id="vsum"><span data-i="sliders"></span><span id="vtxt"></span><span class="vch">▾</span></button>
    <div class="vbody">
     <div class="r"><label>Original image</label><div class="seg" data-k="imgmode" data-o="text:Text|mixed:Text + Photo|photo:Photo"></div></div>
-    <div class="r"><label>Density (lighter ← → darker)</label><div class="step"><button id="dm">−</button><output id="dn">0</output><button id="dp">+</button></div><p class="hint" id="dh"></p></div>
-    <div class="r"><label>Print range</label><input id="rng" inputmode="text" placeholder="Empty = all pages.  Example: 1-3, 5"></div>
-    <div class="r"><label>Copies</label><div class="step"><button id="cm">−</button><output id="cn">1</output><button id="cp">+</button></div></div>
-    <div class="r" id="dupRow"><label>Double-sided</label><div class="seg" data-k="dupDoc" data-o="off:Off|long:Long edge|short:Short edge|manual:Manual"></div><p class="hint">Long / Short edge need a duplex unit. Manual prints one side, then asks you to flip the pages.</p></div>
+    <div class="g2">
+     <div class="r"><label>Density</label><div class="step"><button id="dm">−</button><output id="dn">0</output><button id="dp">+</button></div></div>
+     <div class="r"><label>Copies</label><div class="step"><button id="cm">−</button><output id="cn">1</output><button id="cp">+</button></div></div>
+    </div>
+    <div class="r"><label>Print range</label><input id="rng" inputmode="text" placeholder="All pages · e.g. 1-3, 5"></div>
+    <div class="r" id="dupRow"><label>Duplex</label><div class="seg" data-k="dupDoc" data-o="off:Off|long:Long edge|short:Short edge|manual:Manual"></div></div>
+    <div class="r" id="oriRow"><label>Orientation</label><div class="seg" data-k="orient" data-o="portrait:Portrait|landscape:Landscape"></div></div>
+    <div class="r" id="alignRow"><label>Back alignment (mm)</label><div class="g2"><div class="step"><button id="bxm">◀</button><output id="bxn">0</output><button id="bxp">▶</button></div><div class="step"><button id="bym">▲</button><output id="byn">0</output><button id="byp">▼</button></div></div><p class="hint">Hold the sheet to the light, front facing you, and move the backs until they sit exactly behind the fronts.</p></div>
    </div>
   </div>
  </div>
  <div class="pages" id="pages"></div>
+</div>
+
+<div id="editor">
+ <div class="etop"><button class="btn o" id="e-cancel" aria-label="Cancel"><span data-i="x"></span></button><div class="ttl">Edit</div><button class="btn" id="e-save">Save</button></div>
+ <div class="epg"><button id="e-prev">‹</button><span id="e-pg"></span><button id="e-next">›</button></div>
+ <div id="estage"><canvas id="ec"></canvas></div>
+ <div class="ebar"><button id="e-rl"><span data-i="rotl"></span>Rotate left</button><button id="e-rr"><span data-i="rotr"></span>Rotate right</button><button id="e-auto"><span data-i="bolt"></span>Auto</button><button id="e-reset"><span data-i="back"></span>Reset</button><button class="pri" id="e-ok"><span data-i="check"></span>Crop</button></div>
 </div>
 
 <script>
@@ -163,21 +196,21 @@ window.addEventListener('error',e=>{try{window.Android&&Android.msg&&Android.msg
 window.addEventListener('unhandledrejection',e=>{try{window.Android&&Android.msg&&Android.msg('Page error: '+((e.reason&&e.reason.message)||e.reason))}catch(_){}});
 const $=id=>document.getElementById(id);
 const AB=window.Android||{};
-const IC={home:'M3 11l9-8 9 8v10a1 1 0 0 1-1 1h-5v-7h-6v7H4a1 1 0 0 1-1-1z',folder:'M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z',sliders:'M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1M13 4v4M7 10v4M15 16v4',scan:'M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M7 12h10',id:'M3 6h18v12H3zM13 10h5M13 14h4M6 15c.5-2.5 3.500-2.500 4 0M8 11.500a1.200 1.200 0 1 0 .01 0',chev:'M9 6l6 6-6 6',bolt:'M13 2L4 14h7l-1 8 9-12h-7z',share:'M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7M16 6l-4-4-4 4M12 2v13',print:'M6 9V3h12v6M6 18H4a1 1 0 0 1-1-1v-6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v6a1 1 0 0 1-1 1h-2M7 14h10v7H7z',trash:'M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3',back:'M19 12H5M11 6l-6 6 6 6'};
+const IC={home:'M3 11l9-8 9 8v10a1 1 0 0 1-1 1h-5v-7h-6v7H4a1 1 0 0 1-1-1z',folder:'M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z',sliders:'M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1M13 4v4M7 10v4M15 16v4',scan:'M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M7 12h10',id:'M3 6h18v12H3zM13 10h5M13 14h4M6 15c.5-2.5 3.500-2.500 4 0M8 11.500a1.200 1.200 0 1 0 .01 0',chev:'M9 6l6 6-6 6',edit:'M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z',rotl:'M1 4v6h6M3.5 15a9 9 0 1 0 2.1-9.4L1 10',rotr:'M23 4v6h-6M20.5 15a9 9 0 1 1-2.1-9.4L23 10',check:'M20 6L9 17l-5-5',x:'M18 6L6 18M6 6l12 12',bolt:'M13 2L4 14h7l-1 8 9-12h-7z',share:'M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7M16 6l-4-4-4 4M12 2v13',print:'M6 9V3h12v6M6 18H4a1 1 0 0 1-1-1v-6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v6a1 1 0 0 1-1 1h-2M7 14h10v7H7z',trash:'M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3',back:'M19 12H5M11 6l-6 6 6 6'};
 const svg=n=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${IC[n]}"/></svg>`;
 const icons=()=>document.querySelectorAll('[data-i]').forEach(e=>e.innerHTML=svg(e.dataset.i));
 
 /* ---- layout & paper ---- */
 const CW=94,CH=60,X1=6,X2=110,Y0=15,GAP=69; /* A4: 2 columns x 4 rows, 10mm / 9mm gaps: cut in the middle of the gaps */
 const PAPER={A4:[210,297,1654,2339],Legal:[215.9,355.6,1700,2800]};
-let S={paper:'A4',quality:'high',color:'bw',copies:1,range:'',direct:'on',dupId:'long',dupDoc:'off',engine:'google',imgmode:'mixed',dens:0};
+let S={paper:'A4',quality:'high',color:'bw',copies:1,range:'',direct:'on',dupId:'long',dupDoc:'off',engine:'google',imgmode:'mixed',dens:0,orient:'portrait',bx:0,by:0};
 try{Object.assign(S,JSON.parse((AB.getSettings?AB.getSettings():localStorage.getItem('ss'))||'{}'))}catch(e){}
 S.color='bw';S.dupId='long';
 const save=()=>{try{AB.setSettings?AB.setSettings(JSON.stringify(S)):localStorage.setItem('ss',JSON.stringify(S))}catch(e){}chips()};
 const dupOf=r=>r.type==='id'?S.dupId:S.dupDoc,dupN=v=>v==='manual'?'Manual duplex':'Duplex';
 const QN={high:'High',std:'Standard'},MN={text:'Text',mixed:'Text + Photo',photo:'Photo'},dtxt=()=>S.dens?(S.dens>0?'Darker +':'Lighter ')+S.dens:'Normal density';
 function chips(){optSummary()}
-function optSummary(){const t=$('vtxt');if(!t)return;t.textContent=[MN[S.imgmode],S.dens?dtxt():'Normal density',S.range?'Pages '+S.range:'All pages','×'+S.copies].concat(cur&&cur.type==='scan'&&S.dupDoc!=='off'?[dupN(S.dupDoc)]:[]).join(' · ')}
+function optSummary(){const t=$('vtxt');if(!t)return;t.textContent=[MN[S.imgmode],S.dens?dtxt():'Normal density',S.range?'Pages '+S.range:'All pages','×'+S.copies].concat(cur&&cur.type==='scan'&&S.dupDoc!=='off'?[dupN(S.dupDoc)]:[],cur&&cur.type==='scan'&&S.orient==='landscape'?['Landscape']:[]).join(' · ')}
 let rv=null;const refreshView=()=>{optSummary();if(!cur)return;clearTimeout(rv);rv=setTimeout(()=>openViewer(cur,true),350)};
 
 /* ---- storage ---- */
@@ -299,8 +332,8 @@ function homog(dst,sp){
  for(let i=0;i<8;i++){let p=i;for(let r=i+1;r<8;r++)if(Math.abs(A[r][i])>Math.abs(A[p][i]))p=r;[A[i],A[p]]=[A[p],A[i]];[b[i],b[p]]=[b[p],b[i]];
   for(let r=i+1;r<8;r++){const f=A[r][i]/A[i][i];for(let c=i;c<8;c++)A[r][c]-=f*A[i][c];b[r]-=f*b[i]}}
  const h=[];for(let i=7;i>=0;i--){let s=b[i];for(let c=i+1;c<8;c++)s-=A[i][c]*h[c];h[i]=s/A[i][i]}return h}
-function warp(src,q,W,H){
- if((dist(q[0],q[1])>dist(q[1],q[2]))!==(W>H))q=[q[1],q[2],q[3],q[0]];
+function warp(src,q,W,H,keep){
+ if(!keep&&(dist(q[0],q[1])>dist(q[1],q[2]))!==(W>H))q=[q[1],q[2],q[3],q[0]];
  const h=homog([[0,0],[W,0],[W,H],[0,H]],q),sw=src.width,sh=src.height,sd=src.getContext('2d').getImageData(0,0,sw,sh).data;
  const out=cv(W,H),ox=out.getContext('2d'),od=ox.createImageData(W,H),o=od.data;
  for(let y=0;y<H;y++)for(let x=0;x<W;x++){
@@ -382,19 +415,21 @@ function toneLut(){const L=new Uint8Array(256),d=S.dens||0,gm=Math.pow(1.22,d),m
 const tone=src=>new Promise(ok=>{const i=new Image();i.onload=()=>{const k=S.quality==='std'?.7:1,c=cv(Math.round(i.width*k),Math.round(i.height*k)),x=c.getContext('2d');x.drawImage(i,0,0,c.width,c.height);
  const id=x.getImageData(0,0,c.width,c.height),d=id.data,L=toneLut();for(let j=0;j<d.length;j+=4)d[j]=d[j+1]=d[j+2]=L[(d[j]*.299+d[j+1]*.587+d[j+2]*.114)|0];x.putImageData(id,0,0);
  ok(c.toDataURL('image/jpeg',S.quality==='std'?.7:.92))};i.src=src});
-const size=r=>r.type==='id'?[210,297]:PAPER[r.paper];
+const size=r=>r.type==='id'?[210,297]:S.orient==='landscape'?[PAPER[r.paper][1],PAPER[r.paper][0]]:PAPER[r.paper];
+const rotUrl=(u,deg)=>new Promise(ok=>{const i=new Image();i.onload=()=>{const c=cv(i.height,i.width),x=c.getContext('2d');x.translate(c.width/2,c.height/2);x.rotate(deg*Math.PI/180);x.drawImage(i,-i.width/2,-i.height/2);ok(c.toDataURL('image/jpeg',.92))};i.src=u});
+async function prepPage(p){let t=await tone(p),dm=await imgDims(t);if(S.orient==='landscape'&&dm[0]<dm[1]){t=await rotUrl(t,90);dm=[dm[1],dm[0]]}return{t,dm}}
 function pickRange(n){
  const A='٠١٢٣٤٥٦٧٨٩',P='۰۱۲۳۴۵۶۷۸۹',t=(S.range||'').replace(/[٠-٩۰-۹]/g,d=>{const i=A.indexOf(d);return i>=0?i:P.indexOf(d)}).replace(/،/g,',').replace(/\s/g,'').replace(/[–—]/g,'-'),out=[];
  t.split(',').forEach(p=>{const m=p.match(/^(\d+)(?:-(\d+))?$/);if(!m)return;let a=+m[1],b=m[2]?+m[2]:a;if(a>b)[a,b]=[b,a];for(let i=Math.max(1,a);i<=Math.min(n,b);i++)out.push(i)});
  return out.length?out:Array.from({length:n},(_,i)=>i+1)}
 async function buildPdf(r,copies,ranged,part){
  const[pw,ph]=size(r);let base=[];
- if(r.type==='id'){const f=await tone(r.front),b=await tone(r.back),fd=await imgDims(f),bd=await imgDims(b),rects=[],FF=[],BB=[];
-  for(let i=0;i<4;i++){const y=Y0+i*GAP;rects.push([X1,y,CW,CH],[X2,y,CW,CH]);
+ if(r.type==='id'){const f=await tone(r.front),b=await tone(r.back),fd=await imgDims(f),bd=await imgDims(b),rects=[],rb=[],FF=[],BB=[],ox=-(S.bx||0),oy=S.by||0;
+  for(let i=0;i<4;i++){const y=Y0+i*GAP;rects.push([X1,y,CW,CH],[X2,y,CW,CH]);rb.push([X1+ox,y+oy,CW,CH],[X2+ox,y+oy,CW,CH]);
    FF.push({d:f,...fitIn(fd[0],fd[1],X1,y,CW,CH)},{d:f,...fitIn(fd[0],fd[1],X2,y,CW,CH)});
-   BB.push({d:b,...fitIn(bd[0],bd[1],X1,y,CW,CH)},{d:b,...fitIn(bd[0],bd[1],X2,y,CW,CH)})}
-  base=[{ims:FF,rects},{ims:BB,rects}]}
- else{for(const p of r.pages){const t=await tone(p),dm=await imgDims(t);base.push({ims:[{d:t,...fitIn(dm[0],dm[1],0,0,pw,ph)}]})}}
+   BB.push({d:b,...fitIn(bd[0],bd[1],X1+ox,y+oy,CW,CH)},{d:b,...fitIn(bd[0],bd[1],X2+ox,y+oy,CW,CH)})}
+  base=[{ims:FF,rects},{ims:BB,rects:rb}]}
+ else{for(const p of r.pages){const q=await prepPage(p);base.push({ims:[{d:q.t,...fitIn(q.dm[0],q.dm[1],0,0,pw,ph)}]})}}
  const idx=ranged?pickRange(base.length):base.map((_,i)=>i+1),pages=[];
  for(let c=0;c<copies;c++)idx.forEach(i=>pages.push(base[i-1]));
  let use=pages;if(part==='odd')use=pages.filter((_,i)=>i%2===0);else if(part==='even')use=pages.filter((_,i)=>i%2===1).reverse();
@@ -441,15 +476,15 @@ async function openViewer(r,quiet){
  cur=r;const[pw,ph]=size(r);if(!quiet){busy('Building preview…');await sleep()}
  const base=[];
  if(r.type==='id'){const f=await tone(r.front),b=await tone(r.back);let pg='';
-  const cell=(img,x,y)=>`<div class="card" style="left:${x}mm;top:${y}mm"><img src="${img}"></div>`;let pf='',pb='';
-  for(let i=0;i<4;i++){const y=Y0+i*GAP;pg+=cell(f,X1,y)+cell(b,X2,y);pf+=cell(f,X1,y)+cell(f,X2,y);pb+=cell(b,X1,y)+cell(b,X2,y)}
+  const cell=(img,x,y)=>`<div class="card" style="left:${x}mm;top:${y}mm"><img src="${img}"></div>`;let pf='',pb='';const ox=-(S.bx||0),oy=S.by||0;
+  for(let i=0;i<4;i++){const y=Y0+i*GAP;pg+=cell(f,X1,y)+cell(b,X2,y);pf+=cell(f,X1,y)+cell(f,X2,y);pb+=cell(b,X1+ox,y+oy)+cell(b,X2+ox,y+oy)}
   base.push(pf,pb)}
- else{for(const p of r.pages)base.push(`<img src="${await tone(p)}">`)}
+ else{for(const p of r.pages)base.push(`<img src="${(await prepPage(p)).t}">`)}
  const idx=pickRange(base.length);let h='';
  for(let c=0;c<S.copies;c++)idx.forEach(i=>h+=`<div class="page" style="width:${pw}mm;height:${ph}mm">${base[i-1]}</div>`);
  $('pages').innerHTML=h;$('pgs').textContent=`@page{size:${pw}mm ${ph}mm;margin:0}`;
  $('v-info').textContent=r.type==='id'?'ID card sheet · '+QN[S.quality]:'Scan · '+r.pages.length+(r.pages.length===1?' page':' pages');
- busy();$('viewer').classList.add('open');if(!quiet)$('viewer').scrollTop=0;$('dupRow').style.display=r.type==='id'?'none':'';optSummary();fit();renderList()}
+ busy();$('viewer').classList.add('open');if(!quiet)$('viewer').scrollTop=0;$('dupRow').style.display=r.type==='id'?'none':'';$('oriRow').style.display=r.type==='id'?'none':'';$('alignRow').style.display=r.type==='id'?'':'none';optSummary();fit();renderList()}
 const closeViewer=()=>{$('viewer').classList.remove('open');$('pages').innerHTML='';cur=null};
 function fit(){if(!cur)return;const w=size(cur)[0]*3.7795,k=Math.min(1,(innerWidth-16)/w);document.querySelectorAll('.page').forEach(p=>p.style.zoom=k)}
 addEventListener('resize',fit);
@@ -476,11 +511,39 @@ async function renderList(){
  items.forEach(r=>{
   const el=document.createElement('div');el.className='row';
   el.innerHTML=`<div class="top"><img src="${r.type==='id'?r.front:r.pages[0]}"><div><div class="nm">${r.name}</div><div class="dt">${r.date}</div><span class="tag ${r.type}">${r.type==='id'?'ID Card':'Scan · '+r.pages.length+' pages'}</span></div></div>
-  <div class="btns"><button class="btn">${svg('print')}Open</button><button class="btn o">${svg('share')}Share</button><button class="btn d">${svg('trash')}</button></div>`;
-  const[a,b,c]=el.querySelectorAll('button');
-  a.onclick=()=>openViewer(r);b.onclick=()=>sharePdf(r);
+  <div class="btns"><button class="btn">${svg('print')}Open</button><button class="btn o">${svg('edit')}Edit</button><button class="btn o">${svg('share')}Share</button><button class="btn d">${svg('trash')}</button></div>`;
+  const[a,e,b,c]=el.querySelectorAll('button');
+  a.onclick=()=>openViewer(r);e.onclick=()=>openEditor(r);b.onclick=()=>sharePdf(r);
   c.onclick=async()=>{if(confirm('Delete this PDF?')){await dbDel(r.id);renderList()}};
   L.appendChild(el)})}
+
+/* ---- editor: crop (free transform) and rotate ---- */
+const E={rec:null,list:[],i:0,src:null,q:[],k:1,drag:-1,dirty:false};
+const urlToCanvas=u=>new Promise(ok=>{const i=new Image();i.onload=()=>{const c=cv(i.width,i.height);c.getContext('2d').drawImage(i,0,0);ok(c)};i.src=u});
+const resetQ=()=>{const w=E.src.width,h=E.src.height,m=Math.min(w,h)*.04;E.q=[[m,m],[w-m,m],[w-m,h-m],[m,h-m]]};
+function layoutE(){const st=$('estage'),W=st.clientWidth,H=st.clientHeight,k=Math.min((W-28)/E.src.width,(H-28)/E.src.height),c=$('ec');E.k=k;c.width=Math.round(E.src.width*k);c.height=Math.round(E.src.height*k);c.style.left=Math.round((W-c.width)/2)+'px';c.style.top=Math.round((H-c.height)/2)+'px'}
+function drawE(){const c=$('ec'),x=c.getContext('2d'),q=E.q.map(p=>[p[0]*E.k,p[1]*E.k]);x.drawImage(E.src,0,0,c.width,c.height);
+ x.save();x.fillStyle='rgba(0,0,0,.55)';x.beginPath();x.rect(0,0,c.width,c.height);x.moveTo(q[0][0],q[0][1]);q.slice(1).forEach(p=>x.lineTo(p[0],p[1]));x.closePath();x.fill('evenodd');x.restore();
+ x.strokeStyle='#19c9ae';x.lineWidth=2;x.beginPath();x.moveTo(q[0][0],q[0][1]);q.slice(1).forEach(p=>x.lineTo(p[0],p[1]));x.closePath();x.stroke();
+ for(const p of q){x.fillStyle='#fff';x.beginPath();x.arc(p[0],p[1],11,0,7);x.fill();x.strokeStyle='#19c9ae';x.lineWidth=3;x.stroke()}}
+async function editLoad(i){E.i=i;busy('Loading…');E.src=await urlToCanvas(E.list[i]);busy();resetQ();
+ $('e-pg').textContent=E.rec.type==='id'?(i?'Back':'Front'):'Page '+(i+1)+' / '+E.list.length;$('e-prev').disabled=i===0;$('e-next').disabled=i>=E.list.length-1;layoutE();drawE()}
+async function openEditor(rec){E.rec=rec;E.list=rec.type==='id'?[rec.front,rec.back]:rec.pages.slice();E.dirty=false;$('editor').classList.add('open');await editLoad(0)}
+const closeE=()=>{$('editor').classList.remove('open');E.src=null};
+async function rotE(deg){const s0=E.src,c=cv(s0.height,s0.width),x=c.getContext('2d');x.translate(c.width/2,c.height/2);x.rotate(deg*Math.PI/180);x.drawImage(s0,-s0.width/2,-s0.height/2);
+ E.src=c;E.list[E.i]=c.toDataURL('image/jpeg',.92);E.dirty=true;resetQ();layoutE();drawE()}
+function cropE(){const q=E.q,w0=(dist(q[0],q[1])+dist(q[3],q[2]))/2,h0=(dist(q[0],q[3])+dist(q[1],q[2]))/2,k=Math.min(1,2600/Math.max(w0,h0)),W=Math.max(40,Math.round(w0*k)),H=Math.max(40,Math.round(h0*k));
+ busy('Cropping…');setTimeout(()=>{const out=warp(E.src,q,W,H,true);E.src=out;E.list[E.i]=out.toDataURL('image/jpeg',.92);E.dirty=true;resetQ();layoutE();drawE();busy()},40)}
+async function saveE(){const r=E.rec;if(r.type==='id'){r.front=E.list[0];r.back=E.list[1]}else r.pages=E.list;busy('Saving…');await dbPut(r);busy();closeE();if(AB.msg)AB.msg('Saved');renderList()}
+{const st=$('estage'),epos=ev=>{const r=$('ec').getBoundingClientRect();return[(ev.clientX-r.left)/E.k,(ev.clientY-r.top)/E.k]};
+ st.addEventListener('pointerdown',ev=>{if(!E.src)return;const p=epos(ev);let b=-1,bd=52/E.k;E.q.forEach((c,i)=>{const d=Math.hypot(c[0]-p[0],c[1]-p[1]);if(d<bd){bd=d;b=i}});if(b>=0){E.drag=b;try{st.setPointerCapture(ev.pointerId)}catch(e){}ev.preventDefault()}});
+ st.addEventListener('pointermove',ev=>{if(E.drag<0)return;const p=epos(ev);E.q[E.drag]=[Math.max(0,Math.min(E.src.width,p[0])),Math.max(0,Math.min(E.src.height,p[1]))];drawE()});
+ const end=()=>{E.drag=-1};st.addEventListener('pointerup',end);st.addEventListener('pointercancel',end)}
+$('e-rl').onclick=()=>rotE(-90);$('e-rr').onclick=()=>rotE(90);$('e-reset').onclick=()=>{resetQ();drawE()};
+$('e-auto').onclick=()=>{E.q=findQuad(E.src,E.rec.type==='id'?'card':'doc');drawE()};$('e-ok').onclick=cropE;
+$('e-prev').onclick=()=>editLoad(E.i-1);$('e-next').onclick=()=>editLoad(E.i+1);$('e-save').onclick=saveE;
+$('e-cancel').onclick=()=>{if(E.dirty&&!confirm('Discard your changes?'))return;closeE()};
+addEventListener('resize',()=>{if(E.src&&$('editor').classList.contains('open')){layoutE();drawE()}});
 
 /* ---- tabs & settings ---- */
 function tab(t){document.querySelectorAll('.pg').forEach(p=>p.classList.toggle('on',p.id==='p-'+t));
@@ -490,8 +553,11 @@ function segs(){document.querySelectorAll('.seg[data-k]').forEach(s=>{const k=s.
  s.dataset.o.split('|').forEach(o=>{const[v,l]=o.split(':'),b=document.createElement('button');b.textContent=l;
   b.className=S[k]===v?'on':'';b.onclick=()=>{S[k]=v;save();segs();refreshView()};s.appendChild(b)})})}
 const dens=d=>{S.dens=Math.max(-3,Math.min(3,(S.dens||0)+d));showDens();save();refreshView()};
-function showDens(){$('dn').textContent=(S.dens>0?'+':'')+S.dens;$('dh').textContent=S.dens>0?'Darker: bolder text, more toner':S.dens<0?'Lighter: thinner text, saves toner':'Normal'}
+function showDens(){$('dn').textContent=(S.dens>0?'+':'')+S.dens}
 $('dm').onclick=()=>dens(-1);$('dp').onclick=()=>dens(1);
+const al=(k,d)=>{S[k]=Math.max(-5,Math.min(5,Math.round(((S[k]||0)+d)*2)/2));showAl();save();refreshView()};
+function showAl(){const f=v=>(v>0?'+':'')+(v||0);$('bxn').textContent=f(S.bx);$('byn').textContent=f(S.by)}
+$('bxm').onclick=()=>al('bx',-.5);$('bxp').onclick=()=>al('bx',.5);$('bym').onclick=()=>al('by',-.5);$('byp').onclick=()=>al('by',.5);
 const cnt=d=>{S.copies=Math.max(1,Math.min(99,S.copies+d));$('cn').textContent=S.copies;save();refreshView()};
 $('cm').onclick=()=>cnt(-1);$('cp').onclick=()=>cnt(1);
 const useG=()=>AB.scanDocs&&S.engine==='google';
@@ -512,10 +578,10 @@ if(AB.printerSetup){$('prn').onclick=()=>AB.printerSetup();if(AB.checkPrinter)AB
 if(!AB.printPdf)document.querySelector('.dp').style.display='none';
 function showDirect(){$('direct').setAttribute('aria-checked',S.direct==='on'?'true':'false')}
 $('direct').onclick=()=>{S.direct=S.direct==='on'?'off':'on';showDirect();save();if(AB.msg)AB.msg('Direct Print '+(S.direct==='on'?'ON':'OFF'))};
-window.goBack=()=>{if($('viewer').classList.contains('open')){closeViewer();return true}if(!$('p-home').classList.contains('on')){tab('home');return true}return false};
+window.goBack=()=>{if($('editor').classList.contains('open')){$('e-cancel').click();return true}if($('viewer').classList.contains('open')){closeViewer();return true}if(!$('p-home').classList.contains('on')){tab('home');return true}return false};
 $('rng').value=S.range||'';$('rng').oninput=e=>{S.range=e.target.value;save();refreshView()};
 document.querySelectorAll('#ltab button').forEach(b=>b.onclick=()=>{setLT(b.dataset.l);renderList()});
-icons();segs();$('cn').textContent=S.copies;showDens();showDirect();chips();openDB().then(renderList);
+icons();segs();$('cn').textContent=S.copies;showDens();showAl();showDirect();chips();openDB().then(renderList);
 </script>
 </body>
 </html>
