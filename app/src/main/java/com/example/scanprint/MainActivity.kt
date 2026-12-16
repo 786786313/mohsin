@@ -570,10 +570,12 @@ class MainActivity : AppCompatActivity() {
         var lastCode = ""
         for (n in 0 until r.pageCount) {
             val p = r.openPage(n)
-            val wPx = (p.width / 72f * dpi).toInt()
-            val hPx = (p.height / 72f * dpi).toInt()
+            val land = p.width > p.height   // landscape pages are rotated onto portrait paper
+            val wPx = ((if (land) p.height else p.width) / 72f * dpi).toInt()
+            val hPx = ((if (land) p.width else p.height) / 72f * dpi).toInt()
             toast("Preparing page " + (n + 1) + " of " + r.pageCount)
-            val code = if (p.height > 950) "3" else if (p.height > 815) "26" else "2"   // legal / A4 / letter
+            val longSide = maxOf(p.width, p.height)
+            val code = if (longSide > 950) "3" else if (longSide > 815) "26" else "2"   // legal / A4 / letter
             val w = wPx - 2 * m
             val h = hPx - 2 * m
             val bpr = (w + 7) / 8
@@ -595,8 +597,13 @@ class MainActivity : AppCompatActivity() {
                 val rows = minOf(bandH, h - done)
                 band.eraseColor(-1)
                 val mx = Matrix()
-                mx.postScale(sc, sc)
-                mx.postTranslate(0f, -(m + done).toFloat())
+                if (land) {
+                    // landscape page -> turned 90 degrees counter-clockwise onto the portrait sheet
+                    mx.setValues(floatArrayOf(0f, sc, 0f, -sc, 0f, p.width * sc - (m + done), 0f, 0f, 1f))
+                } else {
+                    mx.postScale(sc, sc)
+                    mx.postTranslate(0f, -(m + done).toFloat())
+                }
                 p.render(band, null, mx, PdfRenderer.Page.RENDER_MODE_FOR_PRINT)
                 for (y in 0 until rows) {
                     band.getPixels(px, 0, w, m, y, w, 1)
