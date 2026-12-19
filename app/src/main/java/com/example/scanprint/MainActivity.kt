@@ -48,7 +48,13 @@ import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.json.JSONArray
 import org.json.JSONObject
+import fi.iki.elonen.NanoHTTPD
+import android.graphics.BitmapFactory
+import android.view.WindowManager
+import java.net.Inet4Address
+import java.net.NetworkInterface
 import java.io.ByteArrayOutputStream
 import java.io.DataOutputStream
 import java.io.File
@@ -69,6 +75,15 @@ class MainActivity : AppCompatActivity() {
     private val recDir by lazy { File(filesDir, "recs").also { it.mkdirs() } }
 
     private var pickKind = "scan"
+
+    // ---- Customer mode: customers send files from their own phones; nothing prints until the shop approves ----
+    class Job(
+        val id: String, val who: String, val kind: String, val mode: String, val copies: Int,
+        val files: List<File>, val time: Long, val thumb: String, val ip: String
+    ) { @Volatile var state = "waiting" }
+    private val jobList = java.util.Collections.synchronizedList(ArrayList<Job>())
+    private var portal: Portal? = null
+    private val portalPort = 8080
     private var scanKind = "scan"
     private var pendingShare: List<Uri>? = null
 
@@ -169,7 +184,10 @@ class MainActivity : AppCompatActivity() {
             }
         })
         if (prefs.getString("mode", null) == null) setup()
+        if (prefs.getBoolean("portal", false)) startPortal()
     }
+
+    override fun onDestroy() { stopPortal(); super.onDestroy() }
 
     override fun onResume() { super.onResume(); pushInfo(); checkPrinter() }
 
@@ -232,6 +250,36 @@ class MainActivity : AppCompatActivity() {
     // JS -> Android
     inner class Bridge {
         @JavascriptInterface fun printerInfo(): String = infoText()
+        @JavascriptInterface fun jobs(): String {
+            val a = JSONArray()
+            synchronized(jobList) {
+                for (j in jobList) a.put(
+                    JSONObject().put("id", j.id).put("who", j.who).put("kind", j.kind).put("mode", j.mode)
+                        .put("copies", j.copies).put("count", j.files.size).put("state", j.state)
+                        .put("time", j.time).put("thumb", j.thumb)
+                )
+            }
+            return a.toString()
+        }
+        @JavascriptInterface fun jobApprove(id: String) {
+            val j = synchronized(jobList) { jobList.firstOrNull { it.id == id } } ?: return
+            if (j.state != "waiting") return
+            j.state = "printing"
+            runOnUiThread { sendImages(j.kind, j.files.map { Uri.fromFile(it) }, j.mode == "pdf") }
+        }
+        @JavascriptInterface fun jobReject(id: String) { setJob(id, "rejected") }
+        @JavascriptInterface fun jobDone(id: String) { setJob(id, "done") }
+        @JavascriptInterface fun jobFail(id: String) { setJob(id, "failed") }
+        @JavascriptInterface fun portalInfo(): String {
+            val ip = if (portal != null) localIp() else null
+            return JSONObject().put("on", portal != null).put("url", if (ip != null) "http://$ip:$portalPort" else "").toString()
+        }
+        @JavascriptInterface fun portalSet(on: Boolean) {
+            runOnUiThread {
+                prefs.edit().putBoolean("portal", on).apply()
+                if (on) startPortal() else stopPortal()
+            }
+        }
         @JavascriptInterface fun checkPrinter() { runOnUiThread { this@MainActivity.checkPrinter() } }
         @JavascriptInterface fun msg(s: String) { toast(s) }
         @JavascriptInterface fun scanDocs(kind: String) {
@@ -320,7 +368,7 @@ class MainActivity : AppCompatActivity() {
                 val jobs = ArrayList<() -> String>()
                 for (u in uris) {
                     val t = contentResolver.getType(u) ?: ""
-                    if (t.contains("pdf")) {
+                    if (t.contains("pdf") || (u.path ?: "").lowercase().endsWith(".pdf")) {
                         val n = pdfPageCount(u)
                         for (p in 0 until n) jobs.add { renderPdfPage(u, p) }
                     } else {
@@ -387,6 +435,134 @@ class MainActivity : AppCompatActivity() {
         bmp.compress(Bitmap.CompressFormat.JPEG, 90, bo)
         bmp.recycle()
         return "data:image/jpeg;base64," + Base64.encodeToString(bo.toByteArray(), Base64.NO_WRAP)
+    }
+
+    private fun setJob(id: String, state: String) {
+        val j = synchronized(jobList) { jobList.firstOrNull { it.id == id } } ?: return
+        j.state = state
+        try { j.files.firstOrNull()?.parentFile?.deleteRecursively() } catch (e: Exception) { }   // customer files are removed once the job is finished
+        synchronized(jobList) { while (jobList.size > 60) jobList.removeAt(jobList.size - 1) }
+    }
+
+    private fun localIp(): String? {
+        try {
+            for (ni in java.util.Collections.list(NetworkInterface.getNetworkInterfaces())) {
+                if (!ni.isUp || ni.isLoopback) continue
+                for (a in java.util.Collections.list(ni.inetAddresses)) {
+                    if (a is Inet4Address && a.isSiteLocalAddress) return a.hostAddress
+                }
+            }
+        } catch (e: Exception) { }
+        return null
+    }
+
+    private fun startPortal() {
+        if (portal != null) return
+        try {
+            val p = Portal(portalPort)
+            p.start(NanoHTTPD.SOCKET_READ_TIMEOUT, false)
+            portal = p
+            window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            File(filesDir, "customer").listFiles()?.forEach {
+                if (System.currentTimeMillis() - it.lastModified() > 86400000L) it.deleteRecursively()
+            }
+        } catch (e: Throwable) {
+            portal = null
+            prefs.edit().putBoolean("portal", false).apply()
+            toast("Customer mode could not start: " + (e.message ?: e.toString()))
+        }
+    }
+
+    private fun stopPortal() {
+        try { portal?.stop() } catch (e: Exception) { }
+        portal = null
+        window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+    }
+
+    private fun nextJobId(): String = synchronized(this) {
+        val n = prefs.getInt("jobSeq", 0) + 1
+        prefs.edit().putInt("jobSeq", n).apply()
+        n.toString()
+    }
+
+    private fun makeThumb(f: File): String {
+        try {
+            val o = BitmapFactory.Options()
+            o.inJustDecodeBounds = true
+            BitmapFactory.decodeFile(f.path, o)
+            var s = 1
+            while (maxOf(o.outWidth, o.outHeight) / s > 240) s *= 2
+            val o2 = BitmapFactory.Options()
+            o2.inSampleSize = s
+            val b = BitmapFactory.decodeFile(f.path, o2) ?: return ""
+            val bo = ByteArrayOutputStream()
+            b.compress(Bitmap.CompressFormat.JPEG, 70, bo)
+            b.recycle()
+            return "data:image/jpeg;base64," + Base64.encodeToString(bo.toByteArray(), Base64.NO_WRAP)
+        } catch (e: Throwable) { return "" }
+    }
+
+    // Small web server for customers on the shop Wi-Fi
+    inner class Portal(port: Int) : NanoHTTPD(port) {
+        private fun reply(status: NanoHTTPD.Response.Status, type: String, body: String): NanoHTTPD.Response =
+            NanoHTTPD.newFixedLengthResponse(status, type, body)
+
+        override fun serve(session: NanoHTTPD.IHTTPSession): NanoHTTPD.Response {
+            return try {
+                val uri = session.uri
+                if (session.method == NanoHTTPD.Method.GET && (uri == "/" || uri == "/index.html")) {
+                    val html = assets.open("customer.html").bufferedReader().use { it.readText() }
+                    reply(NanoHTTPD.Response.Status.OK, "text/html; charset=utf-8", html)
+                } else if (session.method == NanoHTTPD.Method.GET && uri == "/status") {
+                    val id = session.parms["id"] ?: ""
+                    val j = synchronized(jobList) { jobList.firstOrNull { it.id == id } }
+                    reply(NanoHTTPD.Response.Status.OK, "application/json", JSONObject().put("state", j?.state ?: "unknown").toString())
+                } else if (session.method == NanoHTTPD.Method.POST && uri == "/upload") {
+                    upload(session)
+                } else {
+                    reply(NanoHTTPD.Response.Status.NOT_FOUND, "text/plain", "Not found")
+                }
+            } catch (e: Throwable) {
+                reply(NanoHTTPD.Response.Status.INTERNAL_ERROR, "text/plain", "The shop could not receive this. Please try again.")
+            }
+        }
+
+        private fun upload(session: NanoHTTPD.IHTTPSession): NanoHTTPD.Response {
+            val len = session.headers["content-length"]?.toLongOrNull() ?: 0L
+            if (len > 80L * 1024 * 1024) return reply(NanoHTTPD.Response.Status.BAD_REQUEST, "text/plain", "The files are too large (80 MB maximum).")
+            val ip = session.headers["remote-addr"] ?: ""
+            val waiting = synchronized(jobList) { jobList.count { it.state == "waiting" && it.ip == ip } }
+            if (waiting >= 4) return reply(NanoHTTPD.Response.Status.FORBIDDEN, "text/plain", "You already have jobs waiting. Please wait for the shop.")
+            val tmp = HashMap<String, String>()
+            session.parseBody(tmp)
+            val pr = session.parms
+            val kind = if (pr["kind"] == "id") "id" else "scan"
+            val mode = if (pr["mode"] == "pdf") "pdf" else "photo"
+            val copies = (pr["copies"]?.toIntOrNull() ?: 1).coerceIn(1, 20)
+            val who = (pr["who"] ?: "").replace(Regex("[^\\p{L}\\p{N} .+_-]"), "").take(40)
+            val keys = tmp.keys.filter { Regex("f\\d+").matches(it) }.sortedBy { it.substring(1).toInt() }
+            if (keys.isEmpty() || keys.size > 20) return reply(NanoHTTPD.Response.Status.BAD_REQUEST, "text/plain", "Please choose between 1 and 20 files.")
+            if (kind == "id" && keys.size != 2) return reply(NanoHTTPD.Response.Status.BAD_REQUEST, "text/plain", "An ID card needs a front and a back photo.")
+            if (mode == "pdf" && keys.any { !(pr[it] ?: "").lowercase().endsWith(".pdf") }) {
+                return reply(NanoHTTPD.Response.Status.BAD_REQUEST, "text/plain", "Only PDF files are accepted here.")
+            }
+            val id = nextJobId()
+            val dir = File(filesDir, "customer/" + id)
+            dir.mkdirs()
+            val files = ArrayList<File>()
+            for ((n, k) in keys.withIndex()) {
+                val f = File(dir, "f" + n + (if (mode == "pdf") ".pdf" else ".jpg"))
+                File(tmp[k]!!).copyTo(f, true)
+                files.add(f)
+            }
+            val thumb = if (mode == "photo") makeThumb(files[0]) else ""
+            jobList.add(0, Job(id, who, kind, mode, copies, files, System.currentTimeMillis(), thumb, ip))
+            runOnUiThread {
+                toast("New customer job #" + id)
+                web.evaluateJavascript("window.onJobsChanged&&onJobsChanged()", null)
+            }
+            return reply(NanoHTTPD.Response.Status.OK, "application/json", JSONObject().put("id", id).toString())
+        }
     }
 
     private fun sharePdfBytes(bytes: ByteArray, name: String) {
