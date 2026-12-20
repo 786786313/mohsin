@@ -1,134 +1,144 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Print &amp; Scan</title>
+<title>Mohsin Photo State</title>
 <style>
-:root{--bg:#eef2f7;--card:#fff;--fg:#0e1b2e;--mut:#62708a;--ac:#1d5df5;--ok:#16a34a;--bad:#dc2626;--line:#dde4ee;color-scheme:light}
-@media (prefers-color-scheme:dark){:root{--bg:#0b121b;--card:#152130;--fg:#e8eef7;--mut:#93a3b8;--ac:#5b8cff;--ok:#34d27b;--bad:#ff6b70;--line:#243447;color-scheme:dark}}
+:root{--bg:#eef2f7;--card:#fff;--fg:#0e1b2e;--mut:#62708a;--ac:#1762dc;--ok:#16a34a;--line:#dce4ee;--bad:#dc2626;color-scheme:light}
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
 body{background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
-button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
-main{max-width:520px;margin:0 auto;padding:18px 16px 40px}
-.top{display:flex;align-items:center;gap:12px;margin-bottom:16px}
-.logo{width:44px;height:44px;border-radius:12px;overflow:hidden;flex:none}.logo svg{width:100%;height:100%;display:block}
-h1{font-size:21px;font-weight:800}.sub{color:var(--mut);font-size:13px;margin-top:2px}
-.ur{direction:rtl;font-family:"Noto Nastaliq Urdu","Noto Naskh Arabic","Segoe UI",serif;color:var(--mut);font-size:13px;line-height:1.8}
-h2{font-size:13px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;color:var(--mut);margin:20px 2px 9px}
-.tiles{display:grid;gap:10px}
-.tile{display:flex;align-items:center;gap:13px;background:var(--card);border:2px solid var(--line);border-radius:16px;padding:14px;text-align:left;width:100%}
-.tile.on{border-color:var(--ac);background:rgba(29,93,245,.07)}
-.tile .ic{width:42px;height:42px;border-radius:12px;background:rgba(29,93,245,.12);color:var(--ac);display:grid;place-items:center;flex:none}
-.tile b{display:block;font-size:15.5px}.tile small{display:block;color:var(--mut);font-size:12.5px;margin-top:1px}
-svg{width:22px;height:22px}
-.box{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px}
-.pick{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;padding:14px;border:2px dashed var(--ac);color:var(--ac);border-radius:13px;font-weight:700}
-.thumbs{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
-.th{position:relative;width:74px;height:74px;border-radius:10px;overflow:hidden;border:1px solid var(--line);background:var(--bg);display:grid;place-items:center;font-size:11px;color:var(--mut);text-align:center;padding:4px}
-.th img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-.th i{position:absolute;top:2px;right:2px;width:22px;height:22px;border-radius:50%;background:rgba(0,0,0,.65);color:#fff;font-style:normal;display:grid;place-items:center;font-size:14px;z-index:2}
-.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.two .lab{font-size:12.5px;font-weight:700;margin-bottom:6px}
-.step{display:flex;align-items:center;justify-content:center;gap:22px}
-.step button{width:46px;height:46px;border-radius:13px;background:var(--bg);font-size:24px;font-weight:700}
-.step output{font-size:26px;font-weight:800;min-width:44px;text-align:center}
-input[type=text]{width:100%;padding:13px;border:1.5px solid var(--line);border-radius:12px;font:inherit;background:var(--bg);color:var(--fg)}
-.send{width:100%;margin-top:18px;padding:16px;border-radius:15px;background:var(--ac);color:#fff;font-weight:800;font-size:17px}
-.send:disabled{opacity:.45}
-.bar{height:10px;border-radius:99px;background:var(--line);overflow:hidden;margin-top:14px;display:none}.bar i{display:block;height:100%;width:0;background:var(--ac);transition:width .2s}
-.note{font-size:12.5px;color:var(--mut);margin-top:10px;line-height:1.5;text-align:center}
-.err{color:var(--bad);font-size:13.5px;margin-top:10px;text-align:center;font-weight:600}
-#done{display:none;text-align:center}
-.job{font-size:44px;font-weight:900;letter-spacing:1px;margin:6px 0}
-.pill{display:inline-block;padding:7px 16px;border-radius:99px;font-weight:700;font-size:14.5px;color:#fff;background:var(--mut)}
-.pill.waiting{background:#d97706}.pill.printing{background:var(--ac)}.pill.done{background:var(--ok)}.pill.rejected,.pill.failed{background:var(--bad)}
+button{font:inherit;cursor:pointer;border:0}
+main{max-width:540px;margin:auto;padding:18px 15px 34px}
+header{display:flex;align-items:center;gap:11px;margin:0 0 18px}
+.logo{width:43px;height:43px;border-radius:12px;display:grid;place-items:center;background:#0f2a4a;color:#fff;flex:none}
+.logo svg{width:29px;height:29px}
+h1{font-size:22px;font-weight:850;letter-spacing:-.3px}
+.tiles{display:grid;gap:12px}
+.tile{width:100%;min-height:82px;padding:18px 16px;border:2px solid var(--line);border-radius:17px;background:var(--card);display:flex;align-items:center;gap:14px;text-align:left;color:var(--fg);transition:.15s}
+.tile .ic{width:44px;height:44px;border-radius:13px;background:#e9f0ff;color:var(--ac);display:grid;place-items:center;flex:none;font-size:23px}
+.tile b{font-size:18px;font-weight:850}
+.tile.selected{border-color:var(--ok);background:#e9f9ee;box-shadow:0 0 0 2px #16a34a20}
+.tile.selected .ic{background:#16a34a;color:white}
+.panel{display:none;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:13px;margin-top:14px}
+.panel.show{display:block}
+.pick{width:100%;padding:14px;border-radius:12px;background:#edf3ff;color:#1557c5;font-weight:800;border:1.5px dashed #6994df}
+.files{display:grid;gap:8px;margin-top:10px}
+.file{display:flex;align-items:center;gap:10px;background:#f5f7fb;border-radius:10px;padding:9px;font-size:13px;overflow-wrap:anywhere}
+.file img{width:48px;height:54px;object-fit:cover;border-radius:7px;background:#fff}
+.file span{flex:1;min-width:0}
+.file button{width:30px;height:30px;border-radius:50%;background:#fee2e2;color:#b91c1c;font-size:18px}
+.settings{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.settings label{font-size:12px;color:var(--mut);font-weight:700;display:block;margin-bottom:5px}
+select,input{width:100%;padding:10px;border:1px solid var(--line);border-radius:10px;background:#fff;color:#172033;font:inherit;font-size:13px}
+.actions{display:grid;grid-template-columns:1fr;gap:10px;margin-top:14px}
+.action{min-height:58px;border-radius:14px;background:var(--ac);color:#fff;font-size:18px;font-weight:850}
+.action.send{background:#0b8b55}
+.action.wa{background:#168b49}
+.action:disabled{opacity:.4}
+.status{font-size:13px;text-align:center;color:var(--mut);margin-top:10px;min-height:18px}
+.bar{height:8px;border-radius:20px;background:#dce4ee;overflow:hidden;margin-top:10px;display:none}
+.bar i{display:block;height:100%;width:0;background:var(--ok)}
+#done{display:none;text-align:center;background:#fff;border-radius:16px;padding:20px;margin-top:15px}
+.job{font-size:40px;font-weight:900;margin:8px}
 </style>
 </head>
 <body>
 <main>
- <div class="top"><span class="logo"><svg viewBox="0 0 108 108"><rect width="108" height="108" fill="#0F2A4A"/><g transform="translate(54 54) scale(1.32) translate(-54 -54)"><path d="M40 34h20l8 8v32H40z" fill="#fff"/><path d="M60 34v8h8z" fill="#CFD9EA"/><path d="M45 44h14v2.4H45zM45 60h18v2.4H45zM45 66h12v2.4H45z" fill="#9FB0CC"/><path d="M31 39v-4a4 4 0 0 1 4-4h4M69 31h4a4 4 0 0 1 4 4v4M77 69v4a4 4 0 0 1-4 4h-4M39 77h-4a4 4 0 0 1-4-4v-4" fill="none" stroke="#19C9AE" stroke-width="3.4" stroke-linecap="round"/><rect x="31" y="51" width="46" height="4" rx="2" fill="#19C9AE"/></g></svg></span><div><h1>Print &amp; Scan</h1><p class="sub">Send your files to the shop. Nothing prints until the shop approves.</p></div></div>
- <div id="form">
-  <h2>1 · What do you want to print?<span class="ur" style="display:block;text-transform:none;letter-spacing:0">آپ کیا پرنٹ کروانا چاہتے ہیں؟</span></h2>
-  <div class="tiles">
-   <button class="tile on" data-t="photo"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M7 12h10"/></svg></span><span><b>Photo of a document</b><small>We straighten and clean it · دستاویز کی تصویر</small></span></button>
-   <button class="tile" data-t="pdf"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z M14 3v5h5"/></svg></span><span><b>PDF file</b><small>Printed as it is · PDF فائل</small></span></button>
-   <button class="tile" data-t="id"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18v12H3zM13 10h5M13 14h4M8 11.5a1.2 1.2 0 1 0 .01 0M6 15c.5-2.5 3.5-2.5 4 0"/></svg></span><span><b>ID card</b><small>Front and back, 8 per sheet · شناختی کارڈ</small></span></button>
-  </div>
-  <h2>2 · Choose your files<span class="ur" style="display:block;text-transform:none;letter-spacing:0">فائلیں منتخب کریں</span></h2>
-  <div class="box" id="pk-photo"><button class="pick" data-for="in-photo">+ Choose photos</button><div class="thumbs" id="th-photo"></div></div>
-  <div class="box" id="pk-pdf" style="display:none"><button class="pick" data-for="in-pdf">+ Choose PDF files</button><div class="thumbs" id="th-pdf"></div></div>
-  <div class="box" id="pk-id" style="display:none"><div class="two"><div><div class="lab">Front · سامنے</div><button class="pick" data-for="in-front">+ Photo</button><div class="thumbs" id="th-front"></div></div><div><div class="lab">Back · پیچھے</div><button class="pick" data-for="in-back">+ Photo</button><div class="thumbs" id="th-back"></div></div></div></div>
+<header>
+ <span class="logo" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M7 3h7l4 4v14H7z"/><path d="M14 3v5h5M9 12h7M9 16h7"/><path d="M3 8v9m18-9v9" stroke="#19c9ae"/></svg></span>
+ <h1>Mohsin Photo State</h1>
+</header>
+<div id="form">
+ <div class="tiles">
+  <button class="tile" data-t="photo"><span class="ic">▧</span><b>Upload A4 Image</b></button>
+  <button class="tile" data-t="id"><span class="ic">▣</span><b>Upload ID Cards</b></button>
+  <button class="tile" data-t="pdf"><span class="ic">▤</span><b>Upload PDF</b></button>
+ </div>
+ <div class="panel" id="picker">
+  <button class="pick" id="choose">Choose file</button>
   <input type="file" id="in-photo" accept="image/*" multiple hidden>
+  <input type="file" id="in-id" accept="image/*" multiple hidden>
   <input type="file" id="in-pdf" accept="application/pdf,.pdf" multiple hidden>
-  <input type="file" id="in-front" accept="image/*" hidden>
-  <input type="file" id="in-back" accept="image/*" hidden>
-  <h2>3 · Copies<span class="ur" style="display:block;text-transform:none;letter-spacing:0">کاپیاں</span></h2>
-  <div class="box"><div class="step"><button id="cm">−</button><output id="cn">1</output><button id="cp">+</button></div></div>
-  <h2>4 · Your name or phone (optional)<span class="ur" style="display:block;text-transform:none;letter-spacing:0">آپ کا نام یا فون نمبر</span></h2>
-  <input type="text" id="who" maxlength="40" placeholder="So the shop knows it is yours">
-  <button class="send" id="send" disabled>Send to the shop · بھیجیں</button>
+  <div class="files" id="files"></div>
+  <div class="settings" id="printSettings">
+   <div id="idLayoutWrap"><label>ID card layout</label><select id="idLayout"><option value="two">ID card to page</option></select></div>
+   <div id="duplexWrap"><label>Duplex</label><select id="duplex"><option value="off">Off</option><option value="long" selected>Long edge</option><option value="short">Short edge</option></select></div>
+   <div id="pdfHint" style="display:none;grid-column:1/-1"><label>PDF print setting</label><select id="pdfMode"><option value="original">Keep original PDF settings</option></select></div>
+  </div>
+  <div class="actions">
+   <button class="action" id="print" disabled>Print</button>
+   <button class="action send" id="send" disabled>Send</button>
+   <button class="action wa" id="whatsapp" disabled>WhatsApp</button>
+  </div>
   <div class="bar" id="bar"><i id="barf"></i></div>
-  <p class="err" id="err"></p>
-  <p class="note">Photos are shrunk on your phone first, so sending is quick.</p>
+  <div class="status" id="status"></div>
  </div>
- <div id="done" class="box">
-  <p class="sub">Your job number · آپ کا جاب نمبر</p>
-  <div class="job" id="jn">#</div>
-  <span class="pill waiting" id="st">Waiting for the shop</span>
-  <p class="note" id="stn">Keep this page open. Show this number at the counter.</p>
-  <button class="send" id="again" style="margin-top:16px;background:var(--bg);color:var(--fg);border:1.5px solid var(--line)">Send another job</button>
- </div>
+</div>
+<div id="done"><div>Job received</div><div class="job" id="jn">#</div><button class="action" id="again">Send another file</button></div>
 </main>
 <script>
 const $=id=>document.getElementById(id);
-const T={type:'photo',photo:[],pdf:[],front:null,back:null,copies:1,busy:false};
-const MAXF=20;
-function shrink(file){return new Promise(ok=>{
- if(!/^image\//.test(file.type)&&!/\.(jpe?g|png|heic|webp)$/i.test(file.name))return ok(file);
- const u=URL.createObjectURL(file),i=new Image();
- i.onload=()=>{try{const k=Math.min(1,2600/Math.max(i.naturalWidth,i.naturalHeight)),c=document.createElement('canvas');c.width=Math.round(i.naturalWidth*k);c.height=Math.round(i.naturalHeight*k);
-  c.getContext('2d').drawImage(i,0,0,c.width,c.height);c.toBlob(b=>{URL.revokeObjectURL(u);ok(b||file)},'image/jpeg',.9)}catch(e){ok(file)}};
- i.onerror=()=>{URL.revokeObjectURL(u);ok(file)};i.src=u})}
-function thumb(el,file,onDel){const d=document.createElement('div');d.className='th';
- if(/^image\//.test(file.type)){const im=document.createElement('img');im.src=URL.createObjectURL(file);d.appendChild(im)}else d.textContent=file.name.slice(0,18);
- const x=document.createElement('i');x.textContent='×';x.onclick=onDel;d.appendChild(x);el.appendChild(d)}
+const T={type:'',files:[],busy:false,wa:''};
+const accept=()=>T.type==='pdf'?'application/pdf': 'image/*';
 function draw(){
- const L=(k,el,arr)=>{el.innerHTML='';arr.forEach((f,i)=>thumb(el,f,()=>{arr.splice(i,1);draw()}))};
- L('photo',$('th-photo'),T.photo);L('pdf',$('th-pdf'),T.pdf);
- $('th-front').innerHTML='';if(T.front)thumb($('th-front'),T.front,()=>{T.front=null;draw()});
- $('th-back').innerHTML='';if(T.back)thumb($('th-back'),T.back,()=>{T.back=null;draw()});
- ['photo','pdf','id'].forEach(k=>{$('pk-'+k).style.display=T.type===k?'':'none'});
- document.querySelectorAll('.tile').forEach(t=>t.classList.toggle('on',t.dataset.t===T.type));
- $('cn').textContent=T.copies;
- const ok=T.type==='id'?(T.front&&T.back):T.type==='pdf'?T.pdf.length>0:T.photo.length>0;
- $('send').disabled=!ok||T.busy}
-document.querySelectorAll('.tile').forEach(t=>t.onclick=()=>{T.type=t.dataset.t;draw()});
-document.querySelectorAll('.pick').forEach(b=>b.onclick=()=>$(b.dataset.for).click());
-$('in-photo').onchange=e=>{T.photo=T.photo.concat([...e.target.files]).slice(0,MAXF);e.target.value='';draw()};
-$('in-pdf').onchange=e=>{T.pdf=T.pdf.concat([...e.target.files]).slice(0,MAXF);e.target.value='';draw()};
-$('in-front').onchange=e=>{T.front=e.target.files[0]||null;e.target.value='';draw()};
-$('in-back').onchange=e=>{T.back=e.target.files[0]||null;e.target.value='';draw()};
-$('cm').onclick=()=>{T.copies=Math.max(1,T.copies-1);draw()};$('cp').onclick=()=>{T.copies=Math.min(20,T.copies+1);draw()};
-async function send(){
- T.busy=true;draw();$('err').textContent='';$('bar').style.display='block';$('barf').style.width='3%';
+ document.querySelectorAll('.tile').forEach(b=>b.classList.toggle('selected',b.dataset.t===T.type));
+ $('picker').classList.toggle('show',!!T.type);
+ $('choose').textContent=T.type==='id'?'Choose front and back images':T.type==='pdf'?'Choose PDF files':'Choose A4 images';
+ $('in-photo').multiple=true;$('in-id').multiple=true;$('in-pdf').multiple=true;
+ $('idLayoutWrap').style.display=T.type==='id'?'':'none';
+ $('duplexWrap').style.display=T.type==='id'?'':'none';
+ $('pdfHint').style.display=T.type==='pdf'?'':'none';
+ $('files').innerHTML='';
+ T.files.forEach((f,i)=>{
+  const d=document.createElement('div');d.className='file';
+  if(f.type.startsWith('image/')){const im=document.createElement('img');im.src=URL.createObjectURL(f);d.appendChild(im)}
+  const n=document.createElement('span');n.textContent=f.name;d.appendChild(n);
+  const x=document.createElement('button');x.textContent='×';x.onclick=()=>{T.files.splice(i,1);draw()};d.appendChild(x);$('files').appendChild(d);
+ });
+ const ok=T.type==='id'?T.files.length===2:T.files.length>0;
+ ['print','send','whatsapp'].forEach(id=>$(id).disabled=!ok||T.busy);
+}
+document.querySelectorAll('.tile').forEach(b=>b.onclick=()=>{T.type=b.dataset.t;T.files=[];$('status').textContent='';draw()});
+$('choose').onclick=()=>$(T.type==='id'?'in-id':T.type==='pdf'?'in-pdf':'in-photo').click();
+['in-photo','in-id','in-pdf'].forEach(id=>$(id).onchange=e=>{T.files=[...T.files,...e.target.files].slice(0,20);e.target.value='';draw()});
+function makeForm(action){
+ const fd=new FormData();fd.append('action',action);T.files.forEach((f,i)=>fd.append('f'+i,f,f.name));
+ fd.append('kind',T.type==='id'?'id':'scan');fd.append('mode',T.type==='pdf'?'pdf':'photo');
+ fd.append('copies','1');fd.append('who','');fd.append('count',String(T.files.length));
+ fd.append('idLayout',$('idLayout').value);fd.append('duplex',$('duplex').value);
+ return fd;
+}
+async function upload(action){
+ T.busy=true;draw();$('status').textContent='Sending to shop…';$('bar').style.display='block';$('barf').style.width='3%';
  try{
-  const raw=T.type==='id'?[T.front,T.back]:T.type==='pdf'?T.pdf:T.photo,fd=new FormData();
-  for(let i=0;i<raw.length;i++){const f=T.type==='pdf'?raw[i]:await shrink(raw[i]);fd.append('f'+i,f,(T.type==='pdf'?raw[i].name:('photo'+i+'.jpg')))}
-  fd.append('kind',T.type==='id'?'id':'scan');fd.append('mode',T.type==='pdf'?'pdf':'photo');fd.append('copies',String(T.copies));fd.append('who',$('who').value.trim());fd.append('count',String(raw.length));
-  const res=await new Promise((ok,no)=>{const x=new XMLHttpRequest();x.open('POST','/upload');
+  const res=await new Promise((resolve,reject)=>{const x=new XMLHttpRequest();x.open('POST','/upload');
    x.upload.onprogress=e=>{if(e.lengthComputable)$('barf').style.width=(5+90*e.loaded/e.total)+'%'};
-   x.onload=()=>x.status===200?ok(JSON.parse(x.responseText)):no(new Error(x.responseText||('Error '+x.status)));
-   x.onerror=()=>no(new Error('Could not reach the shop. Are you on the shop Wi-Fi?'));x.send(fd)});
-  $('barf').style.width='100%';showDone(res.id)
- }catch(e){$('err').textContent=e.message;T.busy=false;draw();$('bar').style.display='none'}}
-$('send').onclick=send;
-const LBL={waiting:['Waiting for the shop','Keep this page open. Show this number at the counter.'],printing:['Printing now…','Your pages are being printed.'],done:['Done ✓','Please collect your print at the counter.'],rejected:['Not accepted','The shop did not accept this job. Please ask at the counter.'],failed:['Problem','Something went wrong. Please ask at the counter.']};
-let poll=null;
-function showDone(id){$('form').style.display='none';$('done').style.display='block';$('jn').textContent='#'+id;setSt('waiting');
- clearInterval(poll);poll=setInterval(async()=>{try{const r=await fetch('/status?id='+encodeURIComponent(id),{cache:'no-store'});if(!r.ok)return;const j=await r.json();setSt(j.state);if(j.state==='done'||j.state==='rejected'||j.state==='failed')clearInterval(poll)}catch(e){}},2500)}
-function setSt(s){const l=LBL[s]||LBL.waiting;$('st').className='pill '+s;$('st').textContent=l[0];$('stn').textContent=l[1]}
-$('again').onclick=()=>{clearInterval(poll);T.photo=[];T.pdf=[];T.front=T.back=null;T.copies=1;T.busy=false;$('bar').style.display='none';$('done').style.display='none';$('form').style.display='';draw()};
+   x.onload=()=>{if(x.status===200){try{resolve(JSON.parse(x.responseText))}catch(e){reject(e)}}else reject(new Error(x.responseText||'Upload failed'))};
+   x.onerror=()=>reject(new Error('Could not reach the shop Wi-Fi'));x.send(makeForm(action))});
+  $('form').style.display='none';$('done').style.display='block';$('jn').textContent='#'+res.id;
+ }catch(e){$('status').textContent=e.message;T.busy=false;draw();$('bar').style.display='none'}
+}
+$('send').onclick=()=>upload('send');
+$('print').onclick=()=>upload('print');
+async function shareWhatsApp(){
+ if(!T.files.length)return;
+ try{
+  if(navigator.canShare&&navigator.canShare({files:T.files})&&navigator.share){
+   await navigator.share({files:T.files,title:'Mohsin Photo State print job',text:'Mohsin Photo State WhatsApp: '+(T.wa?'+'+T.wa:'shop')+'. Please print these files.'});
+   $('status').textContent='Choose WhatsApp in the share sheet.';
+  }else{
+   const msg=encodeURIComponent('I want to print files at Mohsin Photo State. I will attach my file here.');
+   const u=T.wa?'https://wa.me/'+T.wa+'?text='+msg:'https://wa.me/?text='+msg;
+   window.location.href=u;
+   $('status').textContent='Attach the selected file in WhatsApp.';
+  }
+ }catch(e){if(e.name!=='AbortError')$('status').textContent='WhatsApp sharing was not completed.'}
+}
+$('whatsapp').onclick=shareWhatsApp;
+$('again').onclick=()=>{T.type='';T.files=[];T.busy=false;$('done').style.display='none';$('form').style.display='';$('bar').style.display='none';$('status').textContent='';draw()};
+fetch('/config').then(r=>r.json()).then(j=>{T.wa=(j.whatsapp||'').replace(/\D/g,'')}).catch(()=>{});
 draw();
 </script>
 </body>
