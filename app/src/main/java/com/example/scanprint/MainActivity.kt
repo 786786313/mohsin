@@ -79,7 +79,8 @@ class MainActivity : AppCompatActivity() {
     // ---- Customer mode: customers send files from their own phones; nothing prints until the shop approves ----
     class Job(
         val id: String, val who: String, val kind: String, val mode: String, val copies: Int,
-        val files: List<File>, val time: Long, val thumb: String, val ip: String
+        val files: List<File>, val time: Long, val thumb: String, val ip: String,
+        val action: String, val opt: String
     ) { @Volatile var state = "waiting" }
     private val jobList = java.util.Collections.synchronizedList(ArrayList<Job>())
     private var portal: Portal? = null
@@ -256,7 +257,7 @@ class MainActivity : AppCompatActivity() {
                 for (j in jobList) a.put(
                     JSONObject().put("id", j.id).put("who", j.who).put("kind", j.kind).put("mode", j.mode)
                         .put("copies", j.copies).put("count", j.files.size).put("state", j.state)
-                        .put("time", j.time).put("thumb", j.thumb)
+                        .put("time", j.time).put("thumb", j.thumb).put("action", j.action).put("opt", j.opt)
                 )
             }
             return a.toString()
@@ -266,6 +267,15 @@ class MainActivity : AppCompatActivity() {
             if (j.state != "waiting") return
             j.state = "printing"
             runOnUiThread { sendImages(j.kind, j.files.map { Uri.fromFile(it) }, j.mode == "pdf") }
+        }
+        @JavascriptInterface fun shopSet(name: String, wa: String) {
+            prefs.edit().putString("shop", name.trim().take(40)).putString("wa", wa.filter { it.isDigit() }.take(20)).apply()
+        }
+        @JavascriptInterface fun openUrl(url: String) {
+            if (!url.startsWith("http://") && !url.startsWith("https://")) return
+            runOnUiThread {
+                try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } catch (e: Exception) { toast("No browser found") }
+            }
         }
         @JavascriptInterface fun jobReject(id: String) { setJob(id, "rejected") }
         @JavascriptInterface fun jobDone(id: String) { setJob(id, "done") }
@@ -365,20 +375,20 @@ class MainActivity : AppCompatActivity() {
     private fun sendImages(kind: String, uris: List<Uri>, ready: Boolean) {
         lifecycleScope.launch(Dispatchers.IO) {
             try {
-                val jobs = ArrayList<() -> String>()
+                val jobs = ArrayList<Pair<() -> String, String>>()
                 for (u in uris) {
                     val t = contentResolver.getType(u) ?: ""
                     if (t.contains("pdf") || (u.path ?: "").lowercase().endsWith(".pdf")) {
                         val n = pdfPageCount(u)
-                        for (p in 0 until n) jobs.add { renderPdfPage(u, p) }
+                        for (p in 0 until n) jobs.add(Pair({ renderPdfPage(u, p) }, "pdf"))
                     } else {
-                        jobs.add { loadScaled(u, 2400) }
+                        jobs.add(Pair({ loadScaled(u, 2400) }, "image"))
                     }
                 }
-                for ((i, job) in jobs.withIndex()) {
-                    val url = job()
+                for ((i, jp) in jobs.withIndex()) {
+                    val url = jp.first()
                     withContext(Dispatchers.Main) {
-                        web.evaluateJavascript("window.onNativeImage(" + JSONObject.quote(kind) + "," + i + "," + jobs.size + "," + JSONObject.quote(url) + "," + ready + ")", null)
+                        web.evaluateJavascript("window.onNativeImage(" + JSONObject.quote(kind) + "," + i + "," + jobs.size + "," + JSONObject.quote(url) + "," + ready + "," + JSONObject.quote(jp.second) + ")", null)
                     }
                 }
             } catch (e: Throwable) { toast("File error: " + (e.message ?: e.toString())) }
@@ -485,6 +495,23 @@ class MainActivity : AppCompatActivity() {
         n.toString()
     }
 
+    // Only known settings, with safe values, are accepted from customers
+    private fun cleanOpt(s: String?): String {
+        try {
+            val o = JSONObject(s ?: "{}")
+            val out = JSONObject()
+            val im = o.optString("imgmode")
+            if (im == "text" || im == "mixed" || im == "photo") out.put("imgmode", im)
+            out.put("dens", o.optInt("dens", 0).coerceIn(-3, 3))
+            out.put("range", o.optString("range").replace(Regex("[^0-9,\\- ]"), "").take(40))
+            val du = o.optString("dup")
+            if (du == "off" || du == "long" || du == "short") out.put("dup", du)
+            val ori = o.optString("orient")
+            if (ori == "portrait" || ori == "landscape") out.put("orient", ori)
+            return out.toString()
+        } catch (e: Exception) { return "{}" }
+    }
+
     private fun makeThumb(f: File): String {
         try {
             val o = BitmapFactory.Options()
@@ -511,7 +538,10 @@ class MainActivity : AppCompatActivity() {
             return try {
                 val uri = session.uri
                 if (session.method == NanoHTTPD.Method.GET && (uri == "/" || uri == "/index.html")) {
+                    val shop = android.text.TextUtils.htmlEncode(prefs.getString("shop", "Mohsin Photostat") ?: "Mohsin Photostat")
+                    val wa = (prefs.getString("wa", "") ?: "").filter { it.isDigit() }
                     val html = assets.open("customer.html").bufferedReader().use { it.readText() }
+                        .replace("{{SHOP}}", shop).replace("{{WA}}", wa)
                     reply(NanoHTTPD.Response.Status.OK, "text/html; charset=utf-8", html)
                 } else if (session.method == NanoHTTPD.Method.GET && uri == "/status") {
                     val id = session.parms["id"] ?: ""
@@ -538,6 +568,8 @@ class MainActivity : AppCompatActivity() {
             val pr = session.parms
             val kind = if (pr["kind"] == "id") "id" else "scan"
             val mode = if (pr["mode"] == "pdf") "pdf" else "photo"
+            val action = if (pr["action"] == "send") "send" else "print"
+            val opt = cleanOpt(pr["opt"])
             val copies = (pr["copies"]?.toIntOrNull() ?: 1).coerceIn(1, 20)
             val who = (pr["who"] ?: "").replace(Regex("[^\\p{L}\\p{N} .+_-]"), "").take(40)
             val keys = tmp.keys.filter { Regex("f\\d+").matches(it) }.sortedBy { it.substring(1).toInt() }
@@ -556,7 +588,7 @@ class MainActivity : AppCompatActivity() {
                 files.add(f)
             }
             val thumb = if (mode == "photo") makeThumb(files[0]) else ""
-            jobList.add(0, Job(id, who, kind, mode, copies, files, System.currentTimeMillis(), thumb, ip))
+            jobList.add(0, Job(id, who, kind, mode, copies, files, System.currentTimeMillis(), thumb, ip, action, opt))
             runOnUiThread {
                 toast("New customer job #" + id)
                 web.evaluateJavascript("window.onJobsChanged&&onJobsChanged()", null)
