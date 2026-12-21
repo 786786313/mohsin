@@ -1,144 +1,154 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Mohsin Photo State</title>
+<title>{{SHOP}}</title>
 <style>
-:root{--bg:#eef2f7;--card:#fff;--fg:#0e1b2e;--mut:#62708a;--ac:#1762dc;--ok:#16a34a;--line:#dce4ee;--bad:#dc2626;color-scheme:light}
+:root{--bg:#eef2f7;--card:#fff;--fg:#0e1b2e;--mut:#62708a;--ac:#1d5df5;--ok:#16a34a;--bad:#dc2626;--wa:#25d366;--line:#dde4ee;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#0b121b;--card:#152130;--fg:#e8eef7;--mut:#93a3b8;--ac:#5b8cff;--ok:#22b35b;--bad:#ff6b70;--line:#243447;color-scheme:dark}}
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
 body{background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
-button{font:inherit;cursor:pointer;border:0}
-main{max-width:540px;margin:auto;padding:18px 15px 34px}
-header{display:flex;align-items:center;gap:11px;margin:0 0 18px}
-.logo{width:43px;height:43px;border-radius:12px;display:grid;place-items:center;background:#0f2a4a;color:#fff;flex:none}
-.logo svg{width:29px;height:29px}
-h1{font-size:22px;font-weight:850;letter-spacing:-.3px}
-.tiles{display:grid;gap:12px}
-.tile{width:100%;min-height:82px;padding:18px 16px;border:2px solid var(--line);border-radius:17px;background:var(--card);display:flex;align-items:center;gap:14px;text-align:left;color:var(--fg);transition:.15s}
-.tile .ic{width:44px;height:44px;border-radius:13px;background:#e9f0ff;color:var(--ac);display:grid;place-items:center;flex:none;font-size:23px}
-.tile b{font-size:18px;font-weight:850}
-.tile.selected{border-color:var(--ok);background:#e9f9ee;box-shadow:0 0 0 2px #16a34a20}
-.tile.selected .ic{background:#16a34a;color:white}
-.panel{display:none;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:13px;margin-top:14px}
-.panel.show{display:block}
-.pick{width:100%;padding:14px;border-radius:12px;background:#edf3ff;color:#1557c5;font-weight:800;border:1.5px dashed #6994df}
-.files{display:grid;gap:8px;margin-top:10px}
-.file{display:flex;align-items:center;gap:10px;background:#f5f7fb;border-radius:10px;padding:9px;font-size:13px;overflow-wrap:anywhere}
-.file img{width:48px;height:54px;object-fit:cover;border-radius:7px;background:#fff}
-.file span{flex:1;min-width:0}
-.file button{width:30px;height:30px;border-radius:50%;background:#fee2e2;color:#b91c1c;font-size:18px}
-.settings{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
-.settings label{font-size:12px;color:var(--mut);font-weight:700;display:block;margin-bottom:5px}
-select,input{width:100%;padding:10px;border:1px solid var(--line);border-radius:10px;background:#fff;color:#172033;font:inherit;font-size:13px}
-.actions{display:grid;grid-template-columns:1fr;gap:10px;margin-top:14px}
-.action{min-height:58px;border-radius:14px;background:var(--ac);color:#fff;font-size:18px;font-weight:850}
-.action.send{background:#0b8b55}
-.action.wa{background:#168b49}
-.action:disabled{opacity:.4}
-.status{font-size:13px;text-align:center;color:var(--mut);margin-top:10px;min-height:18px}
-.bar{height:8px;border-radius:20px;background:#dce4ee;overflow:hidden;margin-top:10px;display:none}
-.bar i{display:block;height:100%;width:0;background:var(--ok)}
-#done{display:none;text-align:center;background:#fff;border-radius:16px;padding:20px;margin-top:15px}
-.job{font-size:40px;font-weight:900;margin:8px}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+main{max-width:520px;margin:0 auto;padding:16px 14px 40px}
+.hd{display:flex;align-items:center;gap:12px;margin-bottom:18px}
+.logo{width:34px;height:34px;border-radius:9px;overflow:hidden;flex:none;order:2;margin-left:auto}.logo svg{width:100%;height:100%;display:block}
+h1{font-size:23px;font-weight:800;letter-spacing:-.3px;line-height:1.15}
+.types{display:grid;gap:11px}
+.tb{display:flex;align-items:center;gap:14px;width:100%;padding:20px 18px;border-radius:18px;background:var(--card);border:2px solid var(--line);font-weight:800;font-size:18px;text-align:left;transition:all .15s}
+.tb svg{width:28px;height:28px;flex:none;color:var(--ac)}
+.tb.on{background:var(--ok);border-color:var(--ok);color:#fff;font-size:21px;padding:26px 20px;box-shadow:0 8px 22px rgba(22,163,74,.35)}
+.tb.on svg{color:#fff;width:32px;height:32px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:6px 14px 14px;margin-top:14px}
+.panel .r{margin-top:11px}.panel label{display:block;font-size:12px;font-weight:700;color:var(--mut);margin-bottom:5px}
+.seg{display:flex;background:var(--bg);border-radius:11px;padding:3px;gap:3px}
+.seg button{flex:1;padding:8px 4px;border-radius:8px;font-size:13px;font-weight:600;color:var(--mut)}
+.seg button.on{background:var(--ac);color:#fff}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.step{display:flex;align-items:center;justify-content:center;gap:10px}
+.step button{width:34px;height:34px;border-radius:10px;background:var(--bg);font-size:18px;font-weight:700}
+.step output{font-size:16px;font-weight:800;min-width:30px;text-align:center}
+input[type=text]{width:100%;padding:9px;border:1.5px solid var(--line);border-radius:10px;font:inherit;font-size:13px;background:var(--bg);color:var(--fg)}
+.badge{display:inline-block;margin-top:11px;font-size:12px;font-weight:700;color:var(--ok);background:rgba(22,163,74,.12);border-radius:99px;padding:5px 12px}
+#files{margin-top:14px}
+.f{display:flex;align-items:center;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px;margin-bottom:9px}
+.f .tm{width:48px;height:62px;border-radius:8px;border:1px solid var(--line);background:var(--bg);object-fit:cover;flex:none;display:grid;place-items:center;color:var(--mut);overflow:hidden}
+.f .tm svg{width:22px;height:22px}
+.f .nm{flex:1;min-width:0;font-weight:700;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.f small{display:block;color:var(--mut);font-size:11.5px;font-weight:600;margin-top:2px}
+.f .x{width:32px;height:32px;border-radius:50%;background:var(--bg);font-size:17px;flex:none}
+.add{width:100%;padding:12px;border:2px dashed var(--ac);border-radius:13px;color:var(--ac);font-weight:800;font-size:15px}
+.acts{display:grid;grid-template-columns:1fr;gap:10px;margin-top:14px}
+.a{display:flex;align-items:center;justify-content:center;gap:10px;padding:19px;border-radius:16px;color:#fff;font-weight:800;font-size:19px}
+.a svg{width:24px;height:24px}.a:disabled{opacity:.4}
+.a.pr{background:var(--ac)}.a.sd{background:#0f2a4a}.a.wa{background:var(--wa);color:#073b1d}
+.bar{height:9px;border-radius:99px;background:var(--line);overflow:hidden;margin-top:12px;display:none}.bar i{display:block;height:100%;width:0;background:var(--ac);transition:width .2s}
+.err{color:var(--bad);font-size:13.5px;margin-top:10px;text-align:center;font-weight:600}
+#done{display:none;text-align:center;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:22px 16px}
+.job{font-size:52px;font-weight:900;margin:2px 0 10px}
+.pill{display:inline-block;padding:9px 20px;border-radius:99px;font-weight:800;font-size:16px;color:#fff;background:var(--mut)}
+.pill.waiting{background:#d97706}.pill.printing{background:var(--ac)}.pill.done{background:var(--ok)}.pill.rejected,.pill.failed{background:var(--bad)}
+.again{width:100%;margin-top:16px;padding:15px;border-radius:14px;border:1.5px solid var(--line);font-weight:800}
 </style>
 </head>
-<body>
+<body data-wa="{{WA}}">
 <main>
-<header>
- <span class="logo" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M7 3h7l4 4v14H7z"/><path d="M14 3v5h5M9 12h7M9 16h7"/><path d="M3 8v9m18-9v9" stroke="#19c9ae"/></svg></span>
- <h1>Mohsin Photo State</h1>
-</header>
-<div id="form">
- <div class="tiles">
-  <button class="tile" data-t="photo"><span class="ic">▧</span><b>Upload A4 Image</b></button>
-  <button class="tile" data-t="id"><span class="ic">▣</span><b>Upload ID Cards</b></button>
-  <button class="tile" data-t="pdf"><span class="ic">▤</span><b>Upload PDF</b></button>
- </div>
- <div class="panel" id="picker">
-  <button class="pick" id="choose">Choose file</button>
-  <input type="file" id="in-photo" accept="image/*" multiple hidden>
-  <input type="file" id="in-id" accept="image/*" multiple hidden>
-  <input type="file" id="in-pdf" accept="application/pdf,.pdf" multiple hidden>
-  <div class="files" id="files"></div>
-  <div class="settings" id="printSettings">
-   <div id="idLayoutWrap"><label>ID card layout</label><select id="idLayout"><option value="two">ID card to page</option></select></div>
-   <div id="duplexWrap"><label>Duplex</label><select id="duplex"><option value="off">Off</option><option value="long" selected>Long edge</option><option value="short">Short edge</option></select></div>
-   <div id="pdfHint" style="display:none;grid-column:1/-1"><label>PDF print setting</label><select id="pdfMode"><option value="original">Keep original PDF settings</option></select></div>
+ <header class="hd"><h1 id="shop">{{SHOP}}</h1><span class="logo"><svg viewBox="0 0 108 108"><rect width="108" height="108" fill="#0F2A4A"/><g transform="translate(54 54) scale(1.32) translate(-54 -54)"><path d="M40 34h20l8 8v32H40z" fill="#fff"/><path d="M60 34v8h8z" fill="#CFD9EA"/><path d="M45 44h14v2.4H45zM45 60h18v2.4H45zM45 66h12v2.4H45z" fill="#9FB0CC"/><path d="M31 39v-4a4 4 0 0 1 4-4h4M69 31h4a4 4 0 0 1 4 4v4M77 69v4a4 4 0 0 1-4 4h-4M39 77h-4a4 4 0 0 1-4-4v-4" fill="none" stroke="#19C9AE" stroke-width="3.4" stroke-linecap="round"/><rect x="31" y="51" width="46" height="4" rx="2" fill="#19C9AE"/></g></svg></span></header>
+ <div id="form">
+  <div class="types">
+   <button class="tb" data-t="image"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M7 12h10"/></svg>Upload A4 image</button>
+   <button class="tb" data-t="id"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18v12H3zM13 10h5M13 14h4M8 11.5a1.2 1.2 0 1 0 .01 0M6 15c.5-2.5 3.5-2.5 4 0"/></svg>Upload ID cards</button>
+   <button class="tb" data-t="pdf"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5"/></svg>Upload PDF</button>
   </div>
-  <div class="actions">
-   <button class="action" id="print" disabled>Print</button>
-   <button class="action send" id="send" disabled>Send</button>
-   <button class="action wa" id="whatsapp" disabled>WhatsApp</button>
+  <div id="work" style="display:none">
+   <div class="panel" id="opts">
+    <div class="r"><label>Original image</label><div class="seg" id="s-img"></div></div>
+    <div class="g2"><div class="r"><label>Density</label><div class="step"><button id="dm">−</button><output id="dn">0</output><button id="dp">+</button></div></div><div class="r"><label>Copies</label><div class="step"><button id="cm">−</button><output id="cn">1</output><button id="cp">+</button></div></div></div>
+    <div class="r" id="r-range"><label>Print range</label><input type="text" id="rng" placeholder="All · 1-3, 5"></div>
+    <div class="r" id="r-dup"><label>Duplex</label><div class="seg" id="s-dup"></div></div>
+    <div class="r" id="r-ori"><label>Orientation</label><div class="seg" id="s-ori"></div></div>
+    <div class="r"><label>Name / phone</label><input type="text" id="who" maxlength="40"></div>
+    <span class="badge" id="idb" style="display:none">2 pages · Duplex</span>
+   </div>
+   <div id="files"></div>
+   <button class="add" id="addmore">+</button>
+   <div class="acts">
+    <button class="a pr" id="a-print"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V3h12v6M6 18H4a1 1 0 0 1-1-1v-6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v6a1 1 0 0 1-1 1h-2M7 14h10v7H7z"/></svg>Print</button>
+    <button class="a sd" id="a-send"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2L11 13M22 2l-7 20-4-9-9-4z"/></svg>Send</button>
+    <button class="a wa" id="a-wa" style="display:none"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.4 8.4 0 0 1-12.4 7.4L3 21l2.2-5.4A8.4 8.4 0 1 1 21 11.5z"/></svg>WhatsApp</button>
+   </div>
+   <div class="bar" id="bar"><i id="barf"></i></div>
+   <p class="err" id="err"></p>
   </div>
-  <div class="bar" id="bar"><i id="barf"></i></div>
-  <div class="status" id="status"></div>
  </div>
-</div>
-<div id="done"><div>Job received</div><div class="job" id="jn">#</div><button class="action" id="again">Send another file</button></div>
+ <div id="done"><div class="job" id="jn"></div><span class="pill waiting" id="st">Waiting</span><button class="again" id="again">+</button></div>
 </main>
+<input type="file" id="in-image" accept="image/*" multiple hidden>
+<input type="file" id="in-id" accept="image/*" multiple hidden>
+<input type="file" id="in-pdf" accept="application/pdf,.pdf" multiple hidden>
 <script>
 const $=id=>document.getElementById(id);
-const T={type:'',files:[],busy:false,wa:''};
-const accept=()=>T.type==='pdf'?'application/pdf': 'image/*';
+const WA=(document.body.dataset.wa||'').replace(/\D/g,'');
+const T={type:null,files:[],o:{imgmode:'mixed',dens:0,range:'',dup:'off',orient:'portrait',copies:1},busy:false};
+const MAXF=20;
+function seg(el,key,opts){el.innerHTML='';opts.forEach(([v,l])=>{const b=document.createElement('button');b.textContent=l;b.className=T.o[key]===v?'on':'';b.onclick=()=>{T.o[key]=v;seg(el,key,opts)};el.appendChild(b)})}
+function shrink(file){return new Promise(ok=>{
+ if(!/^image\//.test(file.type)&&!/\.(jpe?g|png|heic|webp)$/i.test(file.name))return ok(file);
+ const u=URL.createObjectURL(file),i=new Image();
+ i.onload=()=>{try{const k=Math.min(1,2600/Math.max(i.naturalWidth,i.naturalHeight)),c=document.createElement('canvas');c.width=Math.round(i.naturalWidth*k);c.height=Math.round(i.naturalHeight*k);
+  c.getContext('2d').drawImage(i,0,0,c.width,c.height);c.toBlob(b=>{URL.revokeObjectURL(u);ok(b||file)},'image/jpeg',.9)}catch(e){ok(file)}};
+ i.onerror=()=>{URL.revokeObjectURL(u);ok(file)};i.src=u})}
+const kb=n=>n>1048576?(n/1048576).toFixed(1)+' MB':Math.max(1,Math.round(n/1024))+' KB';
 function draw(){
- document.querySelectorAll('.tile').forEach(b=>b.classList.toggle('selected',b.dataset.t===T.type));
- $('picker').classList.toggle('show',!!T.type);
- $('choose').textContent=T.type==='id'?'Choose front and back images':T.type==='pdf'?'Choose PDF files':'Choose A4 images';
- $('in-photo').multiple=true;$('in-id').multiple=true;$('in-pdf').multiple=true;
- $('idLayoutWrap').style.display=T.type==='id'?'':'none';
- $('duplexWrap').style.display=T.type==='id'?'':'none';
- $('pdfHint').style.display=T.type==='pdf'?'':'none';
- $('files').innerHTML='';
- T.files.forEach((f,i)=>{
-  const d=document.createElement('div');d.className='file';
-  if(f.type.startsWith('image/')){const im=document.createElement('img');im.src=URL.createObjectURL(f);d.appendChild(im)}
-  const n=document.createElement('span');n.textContent=f.name;d.appendChild(n);
-  const x=document.createElement('button');x.textContent='×';x.onclick=()=>{T.files.splice(i,1);draw()};d.appendChild(x);$('files').appendChild(d);
- });
+ document.querySelectorAll('.tb').forEach(b=>b.classList.toggle('on',b.dataset.t===T.type));
+ $('work').style.display=T.type&&T.files.length?'':'none';
+ const id=T.type==='id';
+ $('r-range').style.display=$('r-dup').style.display=$('r-ori').style.display=id?'none':'';$('idb').style.display=id?'inline-block':'none';
+ $('cn').textContent=T.o.copies;$('dn').textContent=(T.o.dens>0?'+':'')+T.o.dens;
+ const L=$('files');L.innerHTML='';
+ T.files.forEach((f,i)=>{const d=document.createElement('div');d.className='f';
+  const isImg=/^image\//.test(f.type)||/\.(jpe?g|png|heic|webp)$/i.test(f.name);
+  d.innerHTML=(isImg?'<img class="tm">':'<span class="tm"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5"/></svg></span>')+'<div class="nm"></div><button class="x">×</button>';
+  if(isImg)d.querySelector('img').src=URL.createObjectURL(f);
+  d.querySelector('.nm').innerHTML='<span></span><small></small>';d.querySelector('.nm span').textContent=f.name;
+  d.querySelector('small').textContent=(id?(i?'Back':'Front')+' · ':'')+kb(f.size);
+  d.querySelector('.x').onclick=()=>{T.files.splice(i,1);draw()};L.appendChild(d)});
  const ok=T.type==='id'?T.files.length===2:T.files.length>0;
- ['print','send','whatsapp'].forEach(id=>$(id).disabled=!ok||T.busy);
-}
-document.querySelectorAll('.tile').forEach(b=>b.onclick=()=>{T.type=b.dataset.t;T.files=[];$('status').textContent='';draw()});
-$('choose').onclick=()=>$(T.type==='id'?'in-id':T.type==='pdf'?'in-pdf':'in-photo').click();
-['in-photo','in-id','in-pdf'].forEach(id=>$(id).onchange=e=>{T.files=[...T.files,...e.target.files].slice(0,20);e.target.value='';draw()});
-function makeForm(action){
- const fd=new FormData();fd.append('action',action);T.files.forEach((f,i)=>fd.append('f'+i,f,f.name));
- fd.append('kind',T.type==='id'?'id':'scan');fd.append('mode',T.type==='pdf'?'pdf':'photo');
- fd.append('copies','1');fd.append('who','');fd.append('count',String(T.files.length));
- fd.append('idLayout',$('idLayout').value);fd.append('duplex',$('duplex').value);
- return fd;
-}
-async function upload(action){
- T.busy=true;draw();$('status').textContent='Sending to shop…';$('bar').style.display='block';$('barf').style.width='3%';
+ $('a-print').disabled=$('a-send').disabled=T.busy||!ok;$('a-wa').disabled=T.busy||!ok}
+document.querySelectorAll('.tb').forEach(b=>b.onclick=()=>{if(T.type!==b.dataset.t){T.type=b.dataset.t;T.files=[]}draw();$('in-'+T.type).click()});
+$('addmore').onclick=()=>T.type&&$('in-'+T.type).click();
+function addFiles(list){let n=[...list];if(T.type==='id'){T.files=n.length>=2?n.slice(0,2):T.files.concat(n).slice(-2)}else T.files=T.files.concat(n).slice(0,MAXF);draw()}
+['image','id','pdf'].forEach(k=>$('in-'+k).onchange=e=>{addFiles(e.target.files);e.target.value=''});
+seg($('s-img'),'imgmode',[['text','Text'],['mixed','Text + Photo'],['photo','Photo']]);
+seg($('s-dup'),'dup',[['off','Off'],['long','Long edge'],['short','Short edge']]);
+seg($('s-ori'),'orient',[['portrait','Portrait'],['landscape','Landscape']]);
+$('dm').onclick=()=>{T.o.dens=Math.max(-3,T.o.dens-1);draw()};$('dp').onclick=()=>{T.o.dens=Math.min(3,T.o.dens+1);draw()};
+$('cm').onclick=()=>{T.o.copies=Math.max(1,T.o.copies-1);draw()};$('cp').onclick=()=>{T.o.copies=Math.min(20,T.o.copies+1);draw()};
+$('rng').oninput=e=>{T.o.range=e.target.value};
+if(WA)$('a-wa').style.display='flex';
+async function prepared(){const out=[];for(const f of T.files){const g=T.type==='pdf'?f:await shrink(f);out.push([g,T.type==='pdf'?f.name:(f.name.replace(/\.[^.]*$/,'')||'photo')+'.jpg'])}return out}
+async function send(action){
+ T.busy=true;draw();$('err').textContent='';$('bar').style.display='block';$('barf').style.width='3%';
  try{
-  const res=await new Promise((resolve,reject)=>{const x=new XMLHttpRequest();x.open('POST','/upload');
+  const fd=new FormData(),fl=await prepared();
+  fl.forEach(([b,n],i)=>fd.append('f'+i,b,n));
+  fd.append('kind',T.type==='id'?'id':'scan');fd.append('mode',T.type==='pdf'?'pdf':'photo');fd.append('action',action);
+  fd.append('copies',String(T.o.copies));fd.append('who',$('who').value.trim());fd.append('count',String(fl.length));
+  fd.append('opt',JSON.stringify({imgmode:T.o.imgmode,dens:T.o.dens,range:T.o.range,dup:T.o.dup,orient:T.o.orient}));
+  const res=await new Promise((ok,no)=>{const x=new XMLHttpRequest();x.open('POST','/upload');
    x.upload.onprogress=e=>{if(e.lengthComputable)$('barf').style.width=(5+90*e.loaded/e.total)+'%'};
-   x.onload=()=>{if(x.status===200){try{resolve(JSON.parse(x.responseText))}catch(e){reject(e)}}else reject(new Error(x.responseText||'Upload failed'))};
-   x.onerror=()=>reject(new Error('Could not reach the shop Wi-Fi'));x.send(makeForm(action))});
-  $('form').style.display='none';$('done').style.display='block';$('jn').textContent='#'+res.id;
- }catch(e){$('status').textContent=e.message;T.busy=false;draw();$('bar').style.display='none'}
-}
-$('send').onclick=()=>upload('send');
-$('print').onclick=()=>upload('print');
-async function shareWhatsApp(){
- if(!T.files.length)return;
- try{
-  if(navigator.canShare&&navigator.canShare({files:T.files})&&navigator.share){
-   await navigator.share({files:T.files,title:'Mohsin Photo State print job',text:'Mohsin Photo State WhatsApp: '+(T.wa?'+'+T.wa:'shop')+'. Please print these files.'});
-   $('status').textContent='Choose WhatsApp in the share sheet.';
-  }else{
-   const msg=encodeURIComponent('I want to print files at Mohsin Photo State. I will attach my file here.');
-   const u=T.wa?'https://wa.me/'+T.wa+'?text='+msg:'https://wa.me/?text='+msg;
-   window.location.href=u;
-   $('status').textContent='Attach the selected file in WhatsApp.';
-  }
- }catch(e){if(e.name!=='AbortError')$('status').textContent='WhatsApp sharing was not completed.'}
-}
-$('whatsapp').onclick=shareWhatsApp;
-$('again').onclick=()=>{T.type='';T.files=[];T.busy=false;$('done').style.display='none';$('form').style.display='';$('bar').style.display='none';$('status').textContent='';draw()};
-fetch('/config').then(r=>r.json()).then(j=>{T.wa=(j.whatsapp||'').replace(/\D/g,'')}).catch(()=>{});
+   x.onload=()=>x.status===200?ok(JSON.parse(x.responseText)):no(new Error(x.responseText||('Error '+x.status)));
+   x.onerror=()=>no(new Error('No connection'));x.send(fd)});
+  $('barf').style.width='100%';showDone(res.id)
+ }catch(e){$('err').textContent=e.message;T.busy=false;draw();$('bar').style.display='none'}}
+$('a-print').onclick=()=>send('print');$('a-send').onclick=()=>send('send');
+$('a-wa').onclick=()=>{const t=[document.getElementById('shop').textContent,$('who').value.trim()].filter(Boolean).join(' · ');location.href='https://wa.me/'+WA+'?text='+encodeURIComponent(t)};
+const LBL={waiting:'Waiting',printing:'Printing',done:'Done ✓',rejected:'Rejected',failed:'Problem'};
+let poll=null;
+function showDone(id){$('form').style.display='none';$('done').style.display='block';$('jn').textContent='#'+id;setSt('waiting');
+ clearInterval(poll);poll=setInterval(async()=>{try{const r=await fetch('/status?id='+encodeURIComponent(id),{cache:'no-store'});if(!r.ok)return;const j=await r.json();setSt(j.state);if(j.state==='done'||j.state==='rejected'||j.state==='failed')clearInterval(poll)}catch(e){}},2500)}
+function setSt(s){$('st').className='pill '+s;$('st').textContent=LBL[s]||LBL.waiting}
+$('again').onclick=()=>{clearInterval(poll);T.type=null;T.files=[];T.o.copies=1;T.busy=false;$('bar').style.display='none';$('done').style.display='none';$('form').style.display='';draw()};
 draw();
 </script>
 </body>
